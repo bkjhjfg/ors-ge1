@@ -1,0 +1,14 @@
+{
+  "name": "ge-tracker",
+  "version": "1.0.0",
+  "private": true,
+  "type": "commonjs",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test 'test/*.test.js'"
+  },
+  "dependencies": {
+    "express": "^4.21.1",
+    "helmet": "^8.0.0"
+  }
+}

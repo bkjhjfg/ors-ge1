@@ -1,0 +1,819 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>OSRS GE Tracker</title>
+<style>
+  :root { color-scheme: light dark; }
+  * { box-sizing: border-box; }
+  body {
+    font-family: system-ui, -apple-system, sans-serif;
+    margin: 0;
+    padding: 2rem 1rem 4rem;
+    background: #f7f7f5;
+    color: #1a1a1a;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  @media (prefers-color-scheme: dark) {
+    body { background: #17171a; color: #f0f0f0; }
+    .card, #suggestions { background: #202024 !important; border-color: #333 !important; }
+    #search, .target-input { background: #202024; border-color: #333; color: #f0f0f0; }
+  }
+  h1 { font-size: 1.4rem; margin: 0 0 0.3rem; }
+  .subtitle { font-size: 0.85rem; color: #888; margin-bottom: 1.5rem; }
+  .search-wrap { position: relative; width: 100%; max-width: 420px; }
+  #search {
+    width: 100%;
+    padding: 0.7rem 0.9rem;
+    font-size: 1rem;
+    border-radius: 10px;
+    border: 1px solid #ccc;
+    background: #fff;
+  }
+  #suggestions {
+    position: absolute;
+    top: 105%;
+    left: 0;
+    right: 0;
+    background: #fff;
+    border: 1px solid #ddd;
+    border-radius: 10px;
+    max-height: 260px;
+    overflow-y: auto;
+    z-index: 10;
+    display: none;
+  }
+  #suggestions div {
+    padding: 0.5rem 0.9rem;
+    cursor: pointer;
+    font-size: 0.9rem;
+    display: flex;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+  #suggestions div:hover { background: rgba(0,0,0,0.06); }
+  @media (prefers-color-scheme: dark) {
+    #suggestions div:hover { background: rgba(255,255,255,0.08); }
+  }
+  .toolbar {
+    width: 100%;
+    max-width: 900px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin: 1.5rem 0 1rem;
+    gap: 0.6rem;
+  }
+  .toolbar-left { display: flex; align-items: center; gap: 0.6rem; font-size: 0.85rem; color: #888; }
+  button.btn {
+    border: 1px solid #ccc;
+    background: #fff;
+    border-radius: 8px;
+    padding: 0.5rem 1rem;
+    cursor: pointer;
+    font-size: 0.9rem;
+  }
+  button.btn.live-on { border-color: #1a7a3a; color: #1a7a3a; }
+  @media (prefers-color-scheme: dark) {
+    button.btn { background: #202024; border-color: #444; color: #f0f0f0; }
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 0.3rem; background: #999; }
+  .dot.on { background: #1a7a3a; }
+  #watchlist {
+    width: 100%;
+    max-width: 900px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 1rem;
+  }
+  .card {
+    background: #fff;
+    border: 1px solid #e5e5e5;
+    border-radius: 12px;
+    padding: 1rem;
+    position: relative;
+  }
+  .card.alert-buy { border-color: #1a7a3a; box-shadow: 0 0 0 2px rgba(26,122,58,0.25); }
+  .card.alert-sell { border-color: #b3261e; box-shadow: 0 0 0 2px rgba(179,38,30,0.25); }
+  .card .del {
+    position: absolute;
+    top: 0.5rem;
+    right: 0.5rem;
+    border: none;
+    background: transparent;
+    color: #999;
+    font-size: 1.1rem;
+    cursor: pointer;
+    padding: 0.2rem 0.4rem;
+    border-radius: 4px;
+  }
+  .card .del:hover { color: #e33; background: rgba(230,50,50,0.1); }
+  .card-head { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.5rem; }
+  .card-head img { width: 28px; height: 28px; object-fit: contain; }
+  .card-head .name { font-weight: 600; font-size: 0.95rem; padding-right: 1.2rem; }
+  .action-banner {
+    font-weight: 800;
+    text-align: center;
+    padding: 0.4rem;
+    border-radius: 8px;
+    margin-bottom: 0.6rem;
+    font-size: 0.95rem;
+    letter-spacing: 0.03em;
+  }
+  .action-banner.buy { background: #1a7a3a; color: #fff; }
+  .action-banner.sell { background: #b3261e; color: #fff; }
+  .price-row { font-size: 1.5rem; font-weight: 700; margin: 0.2rem 0; }
+  .price-row small { font-size: 0.8rem; font-weight: 400; color: #888; }
+  .spread { font-size: 0.75rem; color: #888; margin-bottom: 0.4rem; }
+  .badges { display: flex; gap: 0.4rem; flex-wrap: wrap; margin: 0.4rem 0 0.5rem; }
+  .badge {
+    font-size: 0.72rem;
+    padding: 0.15rem 0.5rem;
+    border-radius: 999px;
+    font-weight: 600;
+  }
+  .up { color: #1a7a3a; background: rgba(26,122,58,0.12); }
+  .down { color: #b3261e; background: rgba(179,38,30,0.12); }
+  .flat { color: #888; background: rgba(136,136,136,0.12); }
+  .signal {
+    display: inline-block;
+    font-size: 0.78rem;
+    font-weight: 700;
+    padding: 0.25rem 0.6rem;
+    border-radius: 6px;
+    margin-bottom: 0.5rem;
+  }
+  .signal.STRONGBUY { background: #1a7a3a; color: #fff; }
+  .signal.BUY { background: rgba(26,122,58,0.15); color: #1a7a3a; }
+  .signal.HOLD { background: rgba(136,136,136,0.15); color: #666; }
+  .signal.CONSIDERSELLING { background: rgba(230,140,20,0.15); color: #c07000; }
+  .flags { display: flex; flex-direction: column; gap: 0.2rem; margin: 0.3rem 0 0.5rem; }
+  .flag-chip {
+    font-size: 0.72rem;
+    padding: 0.2rem 0.5rem;
+    border-radius: 6px;
+    background: rgba(230,140,20,0.12);
+    color: #c07000;
+    font-weight: 600;
+  }
+  canvas.spark { width: 100%; height: 50px; display: block; margin: 0.3rem 0; }
+  .stats { font-size: 0.78rem; color: #666; display: grid; grid-template-columns: 1fr 1fr; gap: 0.2rem 0.5rem; margin-bottom: 0.6rem; }
+  @media (prefers-color-scheme: dark) { .stats { color: #aaa; } }
+  .stats b { color: inherit; font-weight: 600; }
+  .targets { display: flex; gap: 0.5rem; margin-top: 0.5rem; }
+  .target-field { flex: 1; }
+  .target-field label { display: block; font-size: 0.68rem; color: #888; margin-bottom: 0.15rem; }
+  .target-input {
+    width: 100%;
+    padding: 0.35rem 0.4rem;
+    font-size: 0.82rem;
+    border-radius: 6px;
+    border: 1px solid #ccc;
+    background: #fff;
+  }
+  .updated { font-size: 0.68rem; color: #aaa; margin-top: 0.4rem; }
+  .empty { color: #888; font-size: 0.9rem; margin-top: 2rem; }
+
+  .badge-row-label { font-size: 0.62rem; color: #aaa; text-transform: uppercase; letter-spacing: 0.04em; margin: 0.3rem 0 0.15rem; }
+  .caution { font-size: 0.7rem; color: #c07000; background: rgba(230,140,20,0.1); border-radius: 6px; padding: 0.3rem 0.5rem; margin-bottom: 0.5rem; line-height: 1.3; }
+  .caution ul { margin: 0.2rem 0 0; padding-left: 1rem; }
+  .profit-line { font-size: 0.78rem; margin-bottom: 0.4rem; }
+  .profit-line b.pos { color: #1a7a3a; }
+  .profit-line b.neg { color: #b3261e; }
+
+  .long-term-note {
+    width: 100%;
+    max-width: 900px;
+    font-size: 0.78rem;
+    color: #888;
+    background: rgba(136,136,136,0.08);
+    border-radius: 8px;
+    padding: 0.6rem 0.9rem;
+    margin-bottom: 1rem;
+  }
+
+  #alerts-panel {
+    width: 100%;
+    max-width: 900px;
+    margin-bottom: 1rem;
+    border: 1px solid #e5e5e5;
+    border-radius: 10px;
+    background: #fff;
+  }
+  #alerts-panel summary {
+    cursor: pointer;
+    padding: 0.6rem 0.9rem;
+    font-size: 0.85rem;
+    font-weight: 600;
+  }
+  #alerts-list { max-height: 200px; overflow-y: auto; padding: 0 0.9rem 0.7rem; }
+  .alert-row { font-size: 0.78rem; padding: 0.3rem 0; border-top: 1px solid #eee; color: #555; }
+  .alert-row:first-child { border-top: none; }
+  .alert-row .t { color: #aaa; margin-right: 0.4rem; }
+  @media (prefers-color-scheme: dark) {
+    #alerts-panel { background: #202024; border-color: #333; }
+    .alert-row { border-color: #333; color: #ccc; }
+  }
+
+  #scanner {
+    width: 100%;
+    max-width: 1100px;
+    margin-bottom: 2rem;
+  }
+  #scanner h2 { font-size: 1.1rem; margin: 0 0 0.2rem; }
+  .scan-meta { font-size: 0.75rem; color: #888; margin-bottom: 0.8rem; }
+  .scan-note { font-size: 0.72rem; color: #aaa; margin-bottom: 0.8rem; line-height: 1.4; }
+
+  .filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    margin-bottom: 0.8rem;
+    align-items: flex-end;
+  }
+  .filter-field label { display: block; font-size: 0.68rem; color: #888; margin-bottom: 0.2rem; }
+  .filter-field input, .filter-field select {
+    padding: 0.4rem 0.5rem;
+    font-size: 0.85rem;
+    border-radius: 6px;
+    border: 1px solid #ccc;
+    background: #fff;
+  }
+  @media (prefers-color-scheme: dark) {
+    .filter-field input, .filter-field select { background: #202024; border-color: #333; color: #f0f0f0; }
+  }
+
+  .scan-tabs { display: flex; gap: 0.4rem; margin-bottom: 0.8rem; border-bottom: 1px solid #e5e5e5; }
+  @media (prefers-color-scheme: dark) { .scan-tabs { border-color: #333; } }
+  .scan-tab {
+    border: none;
+    background: transparent;
+    padding: 0.5rem 0.9rem;
+    font-size: 0.85rem;
+    cursor: pointer;
+    color: #888;
+    border-bottom: 2px solid transparent;
+  }
+  .scan-tab.active { color: #1a1a1a; border-color: #1a7a3a; font-weight: 600; }
+  @media (prefers-color-scheme: dark) { .scan-tab.active { color: #f0f0f0; } }
+
+  .scan-panel { display: none; }
+  .scan-panel.active { display: block; }
+  .scan-empty { color: #888; font-size: 0.85rem; padding: 1rem 0; }
+
+  .scan-list { display: flex; flex-direction: column; gap: 0.5rem; }
+  .scan-row {
+    display: grid;
+    grid-template-columns: auto 1.3fr 0.8fr 0.8fr 0.7fr 0.6fr 90px 70px;
+    align-items: center;
+    gap: 0.6rem;
+    background: #fff;
+    border: 1px solid #e5e5e5;
+    border-radius: 10px;
+    padding: 0.5rem 0.7rem;
+    font-size: 0.8rem;
+  }
+  @media (prefers-color-scheme: dark) { .scan-row { background: #202024; border-color: #333; } }
+  .scan-row img { width: 24px; height: 24px; object-fit: contain; }
+  .scan-row .item-name { font-weight: 600; }
+  .scan-row .item-cat { font-size: 0.68rem; color: #888; }
+  .scan-row .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .scan-row .num.pos { color: #1a7a3a; }
+  .scan-row .num.neg { color: #b3261e; }
+  .scan-row canvas.mini-chart { width: 90px; height: 30px; display: block; }
+  .risk-pill { font-size: 0.68rem; padding: 0.15rem 0.45rem; border-radius: 999px; font-weight: 600; text-align: center; }
+  .risk-pill.Low { background: rgba(26,122,58,0.15); color: #1a7a3a; }
+  .risk-pill.Medium { background: rgba(230,140,20,0.15); color: #c07000; }
+  .risk-pill.High { background: rgba(179,38,30,0.15); color: #b3261e; }
+  .risk-pill.Unknown { background: rgba(136,136,136,0.15); color: #888; }
+  .scan-row button.add-btn {
+    border: 1px solid #ccc;
+    background: transparent;
+    border-radius: 6px;
+    padding: 0.3rem 0.5rem;
+    font-size: 0.72rem;
+    cursor: pointer;
+  }
+
+  .dangerous-panel {
+    margin-top: 1rem;
+    border: 1px solid rgba(179,38,30,0.3);
+    border-radius: 10px;
+    background: rgba(179,38,30,0.05);
+  }
+  .dangerous-panel summary { cursor: pointer; padding: 0.6rem 0.9rem; font-size: 0.82rem; font-weight: 600; color: #b3261e; }
+  .dangerous-panel .scan-list { padding: 0 0.7rem 0.7rem; }
+
+  @media (max-width: 700px) {
+    .scan-row { grid-template-columns: auto 1fr; grid-auto-rows: auto; }
+    .scan-row canvas.mini-chart { display: none; }
+  }
+</style>
+</head>
+<body>
+  <h1>OSRS Grand Exchange Tracker</h1>
+  <div class="subtitle">Old School RuneScape &middot; live prices via the OSRS Wiki Real-time Prices API</div>
+
+  <div class="search-wrap">
+    <input id="search" type="text" placeholder="Search any item (e.g. Yew logs, Dragon bones)..." autocomplete="off" />
+    <div id="suggestions"></div>
+  </div>
+
+  <div class="toolbar">
+    <div class="toolbar-left">
+      <span><span id="live-dot" class="dot"></span><span id="live-status">Live: off</span></span>
+      <span id="last-updated"></span>
+    </div>
+    <div style="display:flex; gap:0.5rem;">
+      <button id="live-toggle" class="btn">Start live tracker</button>
+      <button id="refresh-all" class="btn">Refresh now</button>
+    </div>
+  </div>
+
+  <details id="alerts-panel">
+    <summary>Alerts (hourly spike/volume checks) <span id="alerts-count"></span></summary>
+    <div id="alerts-list"></div>
+  </details>
+
+  <div class="long-term-note">
+    Trend windows: 24h &amp; 7d (short-term), 30d &amp; 90d (medium-term), 180d/6mo (long-term). 3-year history isn't available from the live price API (it only returns the latest ~365 daily points) — this server logs one snapshot per item per day from today onward, so true multi-year patterns will build up over time.
+  </div>
+
+  <div id="scanner">
+    <h2>Market Scanner</h2>
+    <div class="scan-meta" id="scan-meta">Loading scan results…</div>
+    <div class="scan-note" id="scan-note"></div>
+
+    <div class="filters">
+      <div class="filter-field">
+        <label>Cash stack (gp)</label>
+        <input type="number" id="filter-cash" placeholder="any" min="0" />
+      </div>
+      <div class="filter-field">
+        <label>Min ROI %</label>
+        <input type="number" id="filter-roi" placeholder="any" step="0.1" />
+      </div>
+      <div class="filter-field">
+        <label>Risk level</label>
+        <select id="filter-risk">
+          <option value="Any">Any</option>
+          <option value="Low">Low</option>
+          <option value="Medium">Medium</option>
+          <option value="High">High</option>
+        </select>
+      </div>
+      <div class="filter-field">
+        <label>Category (approximate — not official GE data)</label>
+        <select id="filter-category">
+          <option value="Any">Any</option>
+        </select>
+      </div>
+      <div class="filter-field">
+        <button id="apply-filters" class="btn">Apply</button>
+      </div>
+    </div>
+
+    <div class="scan-tabs">
+      <button class="scan-tab active" data-tab="instant">Instant flips</button>
+      <button class="scan-tab" data-tab="slow">Slow flips</button>
+      <button class="scan-tab" data-tab="overnight">Overnight flips</button>
+    </div>
+
+    <div class="scan-panel active" id="panel-instant"><div class="scan-list" id="list-instant"></div></div>
+    <div class="scan-panel" id="panel-slow"><div class="scan-list" id="list-slow"></div></div>
+    <div class="scan-panel" id="panel-overnight"><div class="scan-list" id="list-overnight"></div></div>
+
+    <details class="dangerous-panel">
+      <summary>⚠ Dangerous items (unstable price + low volume) <span id="dangerous-count"></span></summary>
+      <div class="scan-list" id="list-dangerous"></div>
+    </details>
+  </div>
+
+  <div id="watchlist"></div>
+  <div id="empty-msg" class="empty" style="display:none;">No items yet — search above to add one.</div>
+
+  <script>
+    const searchInput = document.getElementById('search');
+    const suggestionsBox = document.getElementById('suggestions');
+    const watchlistEl = document.getElementById('watchlist');
+    const emptyMsg = document.getElementById('empty-msg');
+    const refreshAllBtn = document.getElementById('refresh-all');
+    const liveToggleBtn = document.getElementById('live-toggle');
+    const liveDot = document.getElementById('live-dot');
+    const liveStatus = document.getElementById('live-status');
+    const lastUpdatedEl = document.getElementById('last-updated');
+
+    let allItems = [];
+    // watchlist entries: { id, targetBuy, targetSell }
+    let watchlist = JSON.parse(localStorage.getItem('geWatchlistV2') || '[]');
+    let liveTimer = null;
+    const alertState = new Map(); // id -> 'buy' | 'sell' | null, to only notify on transition
+
+    function saveWatchlist() {
+      localStorage.setItem('geWatchlistV2', JSON.stringify(watchlist));
+    }
+
+    function entryFor(id) {
+      return watchlist.find((w) => w.id === id);
+    }
+
+    function iconUrl(iconName) {
+      return `https://oldschool.runescape.wiki/images/${encodeURIComponent(iconName.replace(/ /g, '_'))}`;
+    }
+
+    // Item names/messages originate from the upstream wiki API, not our own server, so they're
+    // treated as untrusted before going into innerHTML — cheap insurance against a poisoned upstream
+    // record ever containing HTML.
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, (c) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+      }[c]));
+    }
+
+    function pctBadge(pct, label) {
+      if (pct == null) return `<span class="badge flat">${label} —</span>`;
+      const cls = pct > 0.01 ? 'up' : pct < -0.01 ? 'down' : 'flat';
+      const arrow = pct > 0.01 ? '▲' : pct < -0.01 ? '▼' : '·';
+      return `<span class="badge ${cls}">${label} ${arrow} ${(pct * 100).toFixed(1)}%</span>`;
+    }
+
+    function simpleMovingAverage(values, window) {
+      return values.map((_, i) => {
+        const start = Math.max(0, i - window + 1);
+        const slice = values.slice(start, i + 1);
+        return slice.reduce((a, b) => a + b, 0) / slice.length;
+      });
+    }
+
+    // Draws raw price plus a short moving-average overlay so trend direction reads at a
+    // glance even on noisy day-to-day price data.
+    function drawSparkline(canvas, history, maWindow = 7) {
+      if (!history || history.length < 2) return;
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width = canvas.clientWidth * devicePixelRatio;
+      const h = canvas.height = canvas.clientHeight * devicePixelRatio;
+      const prices = history.map((d) => d.price);
+      const ma = simpleMovingAverage(prices, maWindow);
+      const min = Math.min(...prices, ...ma);
+      const max = Math.max(...prices, ...ma);
+      const range = max - min || 1;
+
+      ctx.clearRect(0, 0, w, h);
+
+      const plot = (values, strokeStyle, lineWidth, alpha) => {
+        ctx.beginPath();
+        values.forEach((v, i) => {
+          const x = (i / (values.length - 1)) * w;
+          const y = h - ((v - min) / range) * h;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        ctx.globalAlpha = alpha;
+        ctx.strokeStyle = strokeStyle;
+        ctx.lineWidth = lineWidth;
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      };
+
+      const rising = ma[ma.length - 1] >= ma[0];
+      plot(prices, rising ? '#1a7a3a' : '#b3261e', 1 * devicePixelRatio, 0.35); // raw price, faint
+      plot(ma, rising ? '#1a7a3a' : '#b3261e', 2 * devicePixelRatio, 1); // moving average, solid — the trend line
+    }
+
+    function notify(title, body) {
+      if (Notification.permission === 'granted') {
+        new Notification(title, { body });
+      }
+    }
+
+    function checkAlerts(id, name, data, entry) {
+      let state = null;
+      if (entry.targetBuy && data.currentPrice <= Number(entry.targetBuy)) state = 'buy';
+      else if (entry.targetSell && data.currentPrice >= Number(entry.targetSell)) state = 'sell';
+
+      const prevState = alertState.get(id);
+      if (state && state !== prevState) {
+        if (state === 'buy') notify(`BUY NOW: ${name}`, `Price ${data.currentPrice} hit your buy target of ${entry.targetBuy}`);
+        if (state === 'sell') notify(`SELL NOW: ${name}`, `Price ${data.currentPrice} hit your sell target of ${entry.targetSell}`);
+      }
+      alertState.set(id, state);
+      return state;
+    }
+
+    function renderCard(data, itemMeta) {
+      const entry = entryFor(data.id);
+      if (!entry) return;
+
+      const alertTriggered = checkAlerts(data.id, itemMeta.name, data, entry);
+
+      const card = document.createElement('div');
+      card.className = 'card' + (alertTriggered === 'buy' ? ' alert-buy' : alertTriggered === 'sell' ? ' alert-sell' : '');
+      card.dataset.id = data.id;
+
+      const signalClass = data.baseSignal.replace(/\s/g, '');
+      const flagsHtml = data.flags.length
+        ? `<div class="flags">${data.flags.map((f) => `<span class="flag-chip">${f.label}</span>`).join('')}</div>`
+        : '';
+      const bannerHtml = alertTriggered === 'buy'
+        ? `<div class="action-banner buy">BUY NOW</div>`
+        : alertTriggered === 'sell'
+          ? `<div class="action-banner sell">SELL NOW</div>`
+          : '';
+      const cautionHtml = data.cautionReasons.length
+        ? `<div class="caution">Caution:<ul>${data.cautionReasons.map((r) => `<li>${r}</li>`).join('')}</ul></div>`
+        : '';
+      const profitClass = data.estProfitAfterTax != null ? (data.estProfitAfterTax > 0 ? 'pos' : 'neg') : '';
+      const lastAnalysisText = data.lastFullAnalysis
+        ? `Last full analysis: ${new Date(data.lastFullAnalysis).toLocaleString()}`
+        : 'Last full analysis: pending (runs every 6h)';
+
+      card.innerHTML = `
+        <button class="del" aria-label="Remove from watchlist">✕</button>
+        <div class="card-head">
+          <img src="${iconUrl(itemMeta.icon)}" alt="" />
+          <div class="name">${escapeHtml(itemMeta.name)}</div>
+        </div>
+        ${bannerHtml}
+        <div class="signal ${signalClass}">${data.signal}</div>
+        ${cautionHtml}
+        ${flagsHtml}
+        <div class="price-row">${data.currentPrice.toLocaleString()} <small>gp (mid)</small></div>
+        <div class="spread">Insta-buy: ${data.instaBuy != null ? data.instaBuy.toLocaleString() : '—'} &nbsp;|&nbsp; Insta-sell: ${data.instaSell != null ? data.instaSell.toLocaleString() : '—'}</div>
+
+        <div class="badge-row-label">Short-term</div>
+        <div class="badges">
+          ${pctBadge(data.pct24h, '24h')}
+          ${pctBadge(data.pct7d, '7d')}
+        </div>
+        <div class="badge-row-label">Medium-term</div>
+        <div class="badges">
+          ${pctBadge(data.pct30, '30d')}
+          ${pctBadge(data.pct90, '90d')}
+        </div>
+        <div class="badge-row-label">Long-term</div>
+        <div class="badges">
+          ${pctBadge(data.pct180, '180d')}
+        </div>
+
+        <canvas class="spark"></canvas>
+        <div class="stats">
+          <div>30d avg: <b>${data.avg30 ? data.avg30.toLocaleString() : '—'}</b></div>
+          <div>7d volume: <b>${data.avgDailyVolume7 ? data.avgDailyVolume7.toLocaleString() : '—'}</b>/day</div>
+          <div>Liquidity: <b>${data.lowLiquidity ? 'LOW' : 'OK'}</b></div>
+          <div>Buy limit: <b>${data.buyLimit ? data.buyLimit.toLocaleString() : '—'}</b>/4h</div>
+          <div>Recovery rate: <b>${data.recovery.recoveryRate != null ? Math.round(data.recovery.recoveryRate * 100) + '%' : '—'}</b></div>
+          <div>Past dips: <b>${data.recovery.dipsObserved}</b></div>
+          <div>Entry: <b>${data.suggestedEntry ? data.suggestedEntry.toLocaleString() : '—'}</b></div>
+          <div>Exit: <b>${data.suggestedExit ? data.suggestedExit.toLocaleString() : '—'}</b></div>
+        </div>
+        <div class="profit-line">Est. profit after ${(data.geTaxOnExit || 0).toLocaleString()} gp GE tax: <b class="${profitClass}">${data.estProfitAfterTax != null ? (data.estProfitAfterTax > 0 ? '+' : '') + data.estProfitAfterTax.toLocaleString() : '—'} gp</b></div>
+
+        <div class="targets">
+          <div class="target-field">
+            <label>Buy below</label>
+            <input type="number" class="target-input target-buy" placeholder="gp" value="${entry.targetBuy || ''}" />
+          </div>
+          <div class="target-field">
+            <label>Sell above</label>
+            <input type="number" class="target-input target-sell" placeholder="gp" value="${entry.targetSell || ''}" />
+          </div>
+        </div>
+        <div class="updated">Updated ${new Date(data.fetchedAt).toLocaleTimeString()} &middot; ${lastAnalysisText}</div>
+      `;
+
+      card.querySelector('.del').addEventListener('click', () => {
+        watchlist = watchlist.filter((w) => w.id !== data.id);
+        saveWatchlist();
+        alertState.delete(data.id);
+        fetch(`/api/tracked/${data.id}`, { method: 'DELETE' }).catch(() => {});
+        card.remove();
+        toggleEmpty();
+      });
+
+      card.querySelector('.target-buy').addEventListener('change', (e) => {
+        entry.targetBuy = e.target.value ? Number(e.target.value) : null;
+        saveWatchlist();
+      });
+      card.querySelector('.target-sell').addEventListener('change', (e) => {
+        entry.targetSell = e.target.value ? Number(e.target.value) : null;
+        saveWatchlist();
+      });
+
+      const existing = watchlistEl.querySelector(`[data-id="${data.id}"]`);
+      if (existing) existing.replaceWith(card);
+      else watchlistEl.appendChild(card);
+
+      requestAnimationFrame(() => drawSparkline(card.querySelector('.spark'), data.history));
+    }
+
+    function toggleEmpty() {
+      emptyMsg.style.display = watchlist.length === 0 ? 'block' : 'none';
+    }
+
+    async function loadItem(id) {
+      const meta = allItems.find((it) => it.id === id);
+      if (!meta) return;
+      try {
+        const res = await fetch(`/api/item/${id}`);
+        if (!res.ok) return;
+        const data = await res.json();
+        renderCard(data, meta);
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    async function refreshAll() {
+      for (const entry of watchlist) await loadItem(entry.id);
+      lastUpdatedEl.textContent = `last updated ${new Date().toLocaleTimeString()}`;
+    }
+
+    function addToWatchlist(id) {
+      if (entryFor(id)) return;
+      watchlist.push({ id, targetBuy: null, targetSell: null });
+      saveWatchlist();
+      toggleEmpty();
+      loadItem(id);
+    }
+
+    searchInput.addEventListener('input', () => {
+      const q = searchInput.value.trim().toLowerCase();
+      if (!q) { suggestionsBox.style.display = 'none'; return; }
+      const matches = allItems.filter((it) => it.name.toLowerCase().includes(q)).slice(0, 8);
+      if (!matches.length) { suggestionsBox.style.display = 'none'; return; }
+      suggestionsBox.innerHTML = '';
+      matches.forEach((it) => {
+        const div = document.createElement('div');
+        div.innerHTML = `<span>${escapeHtml(it.name)}</span><span style="color:#999">${it.members ? 'members' : 'f2p'}</span>`;
+        div.addEventListener('click', () => {
+          addToWatchlist(it.id);
+          searchInput.value = '';
+          suggestionsBox.style.display = 'none';
+        });
+        suggestionsBox.appendChild(div);
+      });
+      suggestionsBox.style.display = 'block';
+    });
+
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.search-wrap')) suggestionsBox.style.display = 'none';
+    });
+
+    refreshAllBtn.addEventListener('click', refreshAll);
+
+    liveToggleBtn.addEventListener('click', () => {
+      if (liveTimer) {
+        clearInterval(liveTimer);
+        liveTimer = null;
+        liveDot.classList.remove('on');
+        liveStatus.textContent = 'Live: off';
+        liveToggleBtn.textContent = 'Start live tracker';
+        liveToggleBtn.classList.remove('live-on');
+      } else {
+        if (Notification.permission === 'default') Notification.requestPermission();
+        refreshAll();
+        liveTimer = setInterval(refreshAll, 60000);
+        liveDot.classList.add('on');
+        liveStatus.textContent = 'Live: on (60s)';
+        liveToggleBtn.textContent = 'Stop live tracker';
+        liveToggleBtn.classList.add('live-on');
+      }
+    });
+
+    const alertsListEl = document.getElementById('alerts-list');
+    const alertsCountEl = document.getElementById('alerts-count');
+
+    async function refreshAlerts() {
+      try {
+        const rows = await fetch('/api/alerts').then((r) => r.json());
+        alertsCountEl.textContent = rows.length ? `(${rows.length})` : '';
+        alertsListEl.innerHTML = rows.length
+          ? rows.map((a) => `<div class="alert-row"><span class="t">${new Date(a.ts).toLocaleString()}</span>${escapeHtml(a.message)}</div>`).join('')
+          : '<div class="alert-row">No alerts yet — the server checks tracked items for spikes and unusual volume every hour.</div>';
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    // ---------- market scanner ----------
+    const scanMetaEl = document.getElementById('scan-meta');
+    const scanNoteEl = document.getElementById('scan-note');
+    const filterCash = document.getElementById('filter-cash');
+    const filterRoi = document.getElementById('filter-roi');
+    const filterRisk = document.getElementById('filter-risk');
+    const filterCategory = document.getElementById('filter-category');
+    let categoriesLoaded = false;
+
+    function fmtGp(n) {
+      return n == null ? '—' : Math.round(n).toLocaleString();
+    }
+    function fmtPct(n) {
+      return n == null ? '—' : `${(n * 100).toFixed(1)}%`;
+    }
+
+    function scanRowHtml(it) {
+      const roiClass = it.roiPct > 0 ? 'pos' : it.roiPct < 0 ? 'neg' : '';
+      return `
+        <div class="scan-row" data-id="${it.id}">
+          <img src="${iconUrl(it.icon)}" alt="" />
+          <div>
+            <div class="item-name">${escapeHtml(it.name)}</div>
+            <div class="item-cat">${escapeHtml(it.category)}</div>
+          </div>
+          <div class="num">Buy: ${fmtGp(it.buyOfferPrice)}<br>Sell: ${fmtGp(it.sellOfferPrice)}</div>
+          <div class="num ${roiClass}">${fmtGp(it.netMargin)} gp<br>${fmtPct(it.roiPct)}</div>
+          <div class="num">Lim: ${fmtGp(it.buyLimit)}<br>${fmtGp(it.avgDailyVolume7)}/day</div>
+          <div><span class="risk-pill ${it.risk}">${it.risk}</span></div>
+          <canvas class="mini-chart"></canvas>
+          <button class="add-btn" data-id="${it.id}">+ Watch</button>
+        </div>
+      `;
+    }
+
+    function renderScanList(containerId, items, emptyMessage) {
+      const el = document.getElementById(containerId);
+      if (!items.length) {
+        el.innerHTML = `<div class="scan-empty">${emptyMessage}</div>`;
+        return;
+      }
+      el.innerHTML = items.map(scanRowHtml).join('');
+      el.querySelectorAll('.scan-row').forEach((row) => {
+        const id = Number(row.dataset.id);
+        const item = items.find((it) => it.id === id);
+        if (item && item.history) {
+          requestAnimationFrame(() => drawSparkline(row.querySelector('.mini-chart'), item.history, 5));
+        }
+      });
+      el.querySelectorAll('.add-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          addToWatchlist(Number(btn.dataset.id));
+          btn.textContent = 'Added';
+          btn.disabled = true;
+        });
+      });
+    }
+
+    function buildScanQuery() {
+      const params = new URLSearchParams();
+      if (filterCash.value) params.set('cash', filterCash.value);
+      if (filterRoi.value) params.set('minRoiPct', filterRoi.value);
+      if (filterRisk.value && filterRisk.value !== 'Any') params.set('risk', filterRisk.value);
+      if (filterCategory.value && filterCategory.value !== 'Any') params.set('category', filterCategory.value);
+      return params.toString();
+    }
+
+    async function refreshScan() {
+      try {
+        const query = buildScanQuery();
+        const data = await fetch(`/api/scan${query ? '?' + query : ''}`).then((r) => r.json());
+
+        if (!categoriesLoaded && data.categories) {
+          data.categories.forEach((c) => {
+            const opt = document.createElement('option');
+            opt.value = c;
+            opt.textContent = c;
+            filterCategory.appendChild(opt);
+          });
+          categoriesLoaded = true;
+        }
+
+        const scannedAtText = data.scannedAt ? new Date(data.scannedAt).toLocaleTimeString() : 'never yet';
+        scanMetaEl.textContent = `Scanned ${data.scannedCount.toLocaleString()} tradeable items · deep-analyzed top ${data.analyzedCount} · last scan ${scannedAtText} · rescans every 10 min`;
+        scanNoteEl.textContent = data.scanNote || '';
+
+        renderScanList('list-instant', data.instantFlips, 'No instant flips match your filters right now.');
+        renderScanList('list-slow', data.slowFlips, 'No slow flips match your filters right now.');
+        renderScanList('list-overnight', data.overnightFlips, 'No overnight/swing candidates match your filters right now.');
+        renderScanList('list-dangerous', data.dangerous, 'No dangerous items flagged right now.');
+        document.getElementById('dangerous-count').textContent = data.dangerous.length ? `(${data.dangerous.length})` : '';
+      } catch (err) {
+        console.error(err);
+        scanMetaEl.textContent = 'Failed to load scan results.';
+      }
+    }
+
+    document.getElementById('apply-filters').addEventListener('click', refreshScan);
+    document.querySelectorAll('.scan-tab').forEach((tab) => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('.scan-tab').forEach((t) => t.classList.remove('active'));
+        document.querySelectorAll('.scan-panel').forEach((p) => p.classList.remove('active'));
+        tab.classList.add('active');
+        document.getElementById(`panel-${tab.dataset.tab}`).classList.add('active');
+      });
+    });
+
+    (async function init() {
+      allItems = await fetch('/api/mapping').then((r) => r.json());
+      toggleEmpty();
+      refreshAll();
+      refreshAlerts();
+      refreshScan();
+      setInterval(refreshAlerts, 60000);
+      setInterval(refreshScan, 60000);
+    })();
+  </script>
+</body>
+</html>
