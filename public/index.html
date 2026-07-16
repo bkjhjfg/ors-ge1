@@ -690,7 +690,12 @@
       background: rgba(240,230,210,0.03);
       border-radius: var(--radius-md);
       padding: 1rem;
-      transition: opacity 0.2s ease, filter 0.2s ease, box-shadow 0.2s ease;
+      /* filter is deliberately NOT transitioned: unlike opacity/box-shadow it isn't
+         compositor-only, so animating it repaints this whole panel (up to ~1400 DOM
+         nodes incl. sparkline canvases in Market Scanner) every frame. The saturate()
+         value still changes on focus/blur, it just snaps in one paint instead of
+         interpolating over ~12 frames. */
+      transition: opacity 0.2s ease, box-shadow 0.2s ease;
     }
     /* Reuses the same gold-highlight language as the dock's own active state. */
     .dashboard-grid .app-section.active {
@@ -1625,6 +1630,11 @@
     const filterRisk = document.getElementById('filter-risk');
     const filterCategory = document.getElementById('filter-category');
     let categoriesLoaded = false;
+    // The server only produces a new scan every 10 minutes, but the client polls every
+    // 60 seconds — so most polls would otherwise fully rebuild ~1000+ DOM nodes/canvases
+    // for data that hasn't changed at all, resetting "+ Watch" buttons and destroying any
+    // open caution tooltip out from under the user. Skip the rebuild when nothing's new.
+    let lastScanRenderKey = null;
 
     function fmtGp(n) {
       return n == null ? '—' : Math.round(n).toLocaleString();
@@ -1649,6 +1659,10 @@
       const signalHtml = it.baseSignal
         ? `<div class="scan-signal"><span class="signal ${signalClass}">${escapeHtml(it.baseSignal)}</span>${cautionTip}</div>`
         : '';
+      // Reflect real watchlist membership rather than always defaulting to "+ Watch" —
+      // this list gets rebuilt on every scan refresh, so without this an item you've
+      // already added would misleadingly revert to looking un-added a minute later.
+      const alreadyWatched = !!entryFor(it.id);
       return `
         <div class="scan-row" data-id="${it.id}">
           <img src="${iconUrl(it.icon)}" alt="" />
@@ -1664,7 +1678,7 @@
           <div class="num">Lim: ${fmtGp(it.buyLimit)}<br>${fmtGp(it.avgDailyVolume7)}/day</div>
           <div><span class="risk-pill ${it.risk}">${it.risk}</span></div>
           <canvas class="mini-chart"></canvas>
-          <button class="add-btn" data-id="${it.id}">+ Watch</button>
+          <button class="add-btn" data-id="${it.id}" ${alreadyWatched ? 'disabled' : ''}>${alreadyWatched ? 'Added' : '+ Watch'}</button>
         </div>
       `;
     }
@@ -1705,6 +1719,14 @@
       try {
         const query = buildScanQuery();
         const data = await fetch(`/api/scan${query ? '?' + query : ''}`).then((r) => r.json());
+
+        // Identical filters + the same underlying scan as last render ⇒ the response is
+        // guaranteed byte-identical to what's already on screen. Rebuilding it would only
+        // reset in-progress UI state (watched-button feedback, an open caution tooltip)
+        // for no visible benefit, so skip straight to nothing rather than re-render.
+        const renderKey = `${query}::${data.scannedAt}`;
+        if (renderKey === lastScanRenderKey) return;
+        lastScanRenderKey = renderKey;
 
         if (!categoriesLoaded && data.categories) {
           data.categories.forEach((c) => {
