@@ -653,6 +653,10 @@
     .scan-row { grid-template-columns: auto 1fr; grid-auto-rows: auto; }
     .scan-row canvas.mini-chart { display: none; }
     .scan-list-header { display: none; }
+    /* Comfortable tap target (~44px, the usual mobile minimum) — the compact desktop
+       sizing (padding: 0.35rem 0.6rem) measures ~27px tall, fine for a mouse pointer
+       but tight for a thumb. */
+    .scan-row button.add-btn { min-height: 44px; padding: 0.6rem; }
   }
 
   /* ================= desktop dashboard mode ================= */
@@ -1373,16 +1377,11 @@
       return state;
     }
 
-    function renderCard(data, itemMeta) {
-      const entry = entryFor(data.id);
-      if (!entry) return;
-
-      const alertTriggered = checkAlerts(data.id, itemMeta.name, data, entry);
-
-      const card = document.createElement('div');
-      card.className = 'card' + (alertTriggered === 'buy' ? ' alert-buy' : alertTriggered === 'sell' ? ' alert-sell' : '');
-      card.dataset.id = data.id;
-
+    // Builds the markup for everything about a card that's purely informational (no
+    // interactive/editable state to lose) — safe to fully regenerate on every refresh.
+    // Deliberately excludes: the del button, the target-buy/target-sell inputs, and the
+    // info-tip — a live-tracker refresh must never touch those (see patchCard below).
+    function cardDynamicParts(data, itemMeta, entry, alertTriggered) {
       const signalClass = data.baseSignal.replace(/\s/g, '');
       const flagsHtml = data.flags.length
         ? `<div class="flags">${data.flags.map((f) => `<span class="flag-chip">${f.label}</span>`).join('')}</div>`
@@ -1400,42 +1399,15 @@
         ? `Last full analysis: ${new Date(data.lastFullAnalysis).toLocaleString()}`
         : 'Last full analysis: pending (runs every 6h)';
 
-      card.innerHTML = `
-        <button class="del" aria-label="Remove from watchlist">✕</button>
-        <div class="card-head">
-          <img src="${iconUrl(itemMeta.icon)}" alt="" />
-          <div class="name">${escapeHtml(itemMeta.name)}</div>
-        </div>
-        ${bannerHtml}
-        <div class="signal ${signalClass}">${data.signal}</div>
-        ${cautionHtml}
-        ${flagsHtml}
-        <div class="price-row">${data.currentPrice.toLocaleString()} <small>gp (mid)</small></div>
-        <div class="spread">Insta-buy: ${data.instaBuy != null ? data.instaBuy.toLocaleString() : '—'} &nbsp;|&nbsp; Insta-sell: ${data.instaSell != null ? data.instaSell.toLocaleString() : '—'}</div>
-
-        <div class="badge-row-label">
-          Short-term
-          <span class="info-tip" tabindex="0">
-            <span class="info-tip-icon" aria-hidden="true">i</span>
-            <span class="info-tip-text">Trend windows: 24h &amp; 7d (short-term), 30d &amp; 90d (medium-term), 180d/6mo (long-term). Full explanation in Settings.</span>
-          </span>
-        </div>
-        <div class="badges">
-          ${pctBadge(data.pct24h, '24h')}
-          ${pctBadge(data.pct7d, '7d')}
-        </div>
-        <div class="badge-row-label">Medium-term</div>
-        <div class="badges">
-          ${pctBadge(data.pct30, '30d')}
-          ${pctBadge(data.pct90, '90d')}
-        </div>
-        <div class="badge-row-label">Long-term</div>
-        <div class="badges">
-          ${pctBadge(data.pct180, '180d')}
-        </div>
-
-        <canvas class="spark"></canvas>
-        <div class="stats">
+      return {
+        alertClass: alertTriggered === 'buy' ? ' alert-buy' : alertTriggered === 'sell' ? ' alert-sell' : '',
+        status: `${bannerHtml}<div class="signal ${signalClass}">${data.signal}</div>${cautionHtml}${flagsHtml}`,
+        price: `${data.currentPrice.toLocaleString()} <small>gp (mid)</small>`,
+        spread: `Insta-buy: ${data.instaBuy != null ? data.instaBuy.toLocaleString() : '—'} &nbsp;|&nbsp; Insta-sell: ${data.instaSell != null ? data.instaSell.toLocaleString() : '—'}`,
+        badgesShort: `${pctBadge(data.pct24h, '24h')}${pctBadge(data.pct7d, '7d')}`,
+        badgesMedium: `${pctBadge(data.pct30, '30d')}${pctBadge(data.pct90, '90d')}`,
+        badgesLong: pctBadge(data.pct180, '180d'),
+        stats: `
           <div>30d avg: <b>${data.avg30 ? data.avg30.toLocaleString() : '—'}</b></div>
           <div>7d volume: <b>${data.avgDailyVolume7 ? data.avgDailyVolume7.toLocaleString() : '—'}</b>/day</div>
           <div>Liquidity: <b>${data.lowLiquidity ? 'LOW' : 'OK'}</b></div>
@@ -1444,8 +1416,44 @@
           <div>Past dips: <b>${data.recovery.dipsObserved}</b></div>
           <div>Entry: <b>${data.suggestedEntry ? data.suggestedEntry.toLocaleString() : '—'}</b></div>
           <div>Exit: <b>${data.suggestedExit ? data.suggestedExit.toLocaleString() : '—'}</b></div>
+        `,
+        profit: `Est. profit after ${(data.geTaxOnExit || 0).toLocaleString()} gp GE tax: <b class="${profitClass}">${data.estProfitAfterTax != null ? (data.estProfitAfterTax > 0 ? '+' : '') + data.estProfitAfterTax.toLocaleString() : '—'} gp</b>`,
+        updated: `Updated ${new Date(data.fetchedAt).toLocaleTimeString()} &middot; ${lastAnalysisText}`,
+      };
+    }
+
+    // Builds a brand-new card element (first time this item's been rendered this session).
+    function buildCard(data, itemMeta, entry, alertTriggered) {
+      const dyn = cardDynamicParts(data, itemMeta, entry, alertTriggered);
+      const card = document.createElement('div');
+      card.className = 'card' + dyn.alertClass;
+      card.dataset.id = data.id;
+      card.innerHTML = `
+        <button class="del" aria-label="Remove from watchlist">✕</button>
+        <div class="card-head">
+          <img src="${iconUrl(itemMeta.icon)}" alt="" />
+          <div class="name">${escapeHtml(itemMeta.name)}</div>
         </div>
-        <div class="profit-line">Est. profit after ${(data.geTaxOnExit || 0).toLocaleString()} gp GE tax: <b class="${profitClass}">${data.estProfitAfterTax != null ? (data.estProfitAfterTax > 0 ? '+' : '') + data.estProfitAfterTax.toLocaleString() : '—'} gp</b></div>
+        <div class="card-status">${dyn.status}</div>
+        <div class="price-row">${dyn.price}</div>
+        <div class="spread">${dyn.spread}</div>
+
+        <div class="badge-row-label">
+          Short-term
+          <span class="info-tip" tabindex="0">
+            <span class="info-tip-icon" aria-hidden="true">i</span>
+            <span class="info-tip-text">Trend windows: 24h &amp; 7d (short-term), 30d &amp; 90d (medium-term), 180d/6mo (long-term). Full explanation in Settings.</span>
+          </span>
+        </div>
+        <div class="badges badges-short">${dyn.badgesShort}</div>
+        <div class="badge-row-label">Medium-term</div>
+        <div class="badges badges-medium">${dyn.badgesMedium}</div>
+        <div class="badge-row-label">Long-term</div>
+        <div class="badges badges-long">${dyn.badgesLong}</div>
+
+        <canvas class="spark"></canvas>
+        <div class="stats">${dyn.stats}</div>
+        <div class="profit-line">${dyn.profit}</div>
 
         <div class="targets">
           <div class="target-field">
@@ -1457,7 +1465,7 @@
             <input type="number" class="target-input target-sell" placeholder="gp" value="${entry.targetSell || ''}" />
           </div>
         </div>
-        <div class="updated">Updated ${new Date(data.fetchedAt).toLocaleTimeString()} &middot; ${lastAnalysisText}</div>
+        <div class="updated">${dyn.updated}</div>
       `;
 
       card.querySelector('.del').addEventListener('click', () => {
@@ -1478,11 +1486,44 @@
         saveWatchlist();
       });
 
-      const existing = watchlistEl.querySelector(`[data-id="${data.id}"]`);
-      if (existing) existing.replaceWith(card);
-      else watchlistEl.appendChild(card);
+      return card;
+    }
 
-      requestAnimationFrame(() => drawSparkline(card.querySelector('.spark'), data.history));
+    // Updates an already-on-screen card with fresh data WITHOUT recreating any DOM node —
+    // this is what a live-tracker refresh calls. Preserving node identity is the whole
+    // point: it's what keeps an in-progress (not-yet-blurred) target-price keystroke, an
+    // open info-tip tooltip, and keyboard focus intact across a refresh instead of getting
+    // silently wiped, which is exactly what a full rebuild was doing before.
+    function patchCard(card, data, itemMeta, entry, alertTriggered) {
+      const dyn = cardDynamicParts(data, itemMeta, entry, alertTriggered);
+      card.className = 'card' + dyn.alertClass;
+      card.querySelector('.card-status').innerHTML = dyn.status;
+      card.querySelector('.price-row').innerHTML = dyn.price;
+      card.querySelector('.spread').innerHTML = dyn.spread;
+      card.querySelector('.badges-short').innerHTML = dyn.badgesShort;
+      card.querySelector('.badges-medium').innerHTML = dyn.badgesMedium;
+      card.querySelector('.badges-long').innerHTML = dyn.badgesLong;
+      card.querySelector('.stats').innerHTML = dyn.stats;
+      card.querySelector('.profit-line').innerHTML = dyn.profit;
+      card.querySelector('.updated').innerHTML = dyn.updated;
+      // Deliberately NOT touched: .del, .target-buy, .target-sell, .info-tip, card-head.
+    }
+
+    function renderCard(data, itemMeta) {
+      const entry = entryFor(data.id);
+      if (!entry) return;
+
+      const alertTriggered = checkAlerts(data.id, itemMeta.name, data, entry);
+      const existing = watchlistEl.querySelector(`[data-id="${data.id}"]`);
+
+      if (existing) {
+        patchCard(existing, data, itemMeta, entry, alertTriggered);
+        requestAnimationFrame(() => drawSparkline(existing.querySelector('.spark'), data.history));
+      } else {
+        const card = buildCard(data, itemMeta, entry, alertTriggered);
+        watchlistEl.appendChild(card);
+        requestAnimationFrame(() => drawSparkline(card.querySelector('.spark'), data.history));
+      }
     }
 
     function toggleEmpty() {
