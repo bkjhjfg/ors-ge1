@@ -3,397 +3,1148 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>OSRS GE Tracker</title>
+<title>Flip Watch</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
 <style>
-  :root { color-scheme: light dark; }
+  /*
+    OSRS-flavored MODERN theme (hybrid).
+    Fixed palette — ONLY these 8 hex values are named anywhere below:
+      background     #3E3529
+      panel/card     #D2B48C
+      border/frame   #5A4A32
+      gold accent    #FFD700
+      green / red    #2ECC71 / #E74C3C (profit/danger)
+      text on dark   #F0E6D2
+      text on tan    #2B2118
+    Orange/caution (#c07000) had no slot in the guide -> mapped to gold.
+
+    Design direction: a clean, modern web-app base (rounded corners, soft
+    elevation shadows, Inter everywhere) with OSRS applied as a *flavor*
+    layer, not a whole system. Exactly two things are allowed to look
+    unmistakably "OSRS": the main <h1> title + the "Market Scanner" <h2>
+    (Press Start 2P, gold underline), and the STRONGBUY signal chip (the
+    single highest-priority call to action in the app), which keeps sharp
+    corners + a small carved inset bevel + a gold frame, standing out on
+    purpose against the otherwise soft, rounded, flat-color chip system
+    around it. Everything else — cards, rows, panels, buttons, inputs,
+    dropdowns, every other badge/pill — is modern: rounded, flat-filled,
+    soft-shadowed. Gold elsewhere is reserved for hover/focus feedback and
+    the one accent bar on the price, not painted across every surface edge.
+  */
+  :root {
+    color-scheme: dark;
+    --bg: #3E3529;
+    --panel: #D2B48C;
+    --border: #5A4A32;
+    --gold: #FFD700;
+    --green: #2ECC71;
+    --red: #E74C3C;
+    --text-on-dark: #F0E6D2;
+    --text-on-tan: #2B2118;
+    --text-on-dark-muted: rgba(240,230,210,0.62);
+    --text-on-tan-muted: rgba(43,33,24,0.62);
+    --divider-on-dark: rgba(240,230,210,0.18);
+    --divider-on-tan: rgba(43,33,24,0.18);
+
+    /* derived shades used ONLY by the two deliberate OSRS-flavor accents below */
+    --border-light: color-mix(in srgb, var(--border) 55%, white);
+    --border-dark:  color-mix(in srgb, var(--border) 55%, black);
+    --gold-dark:    color-mix(in srgb, var(--gold) 65%, black);
+    --bevel-accent:
+      inset 0 0 0 2px var(--border-light),
+      inset 2px 2px 0 0 rgba(255,255,255,0.2),
+      inset -2px -2px 0 0 rgba(0,0,0,0.35);
+
+    /* modern base tokens: soft elevation + moderate rounding, applied everywhere else */
+    --radius-sm: 8px;
+    --radius-md: 12px;
+    --radius-pill: 999px;
+    --shadow-sm: 0 1px 3px rgba(0,0,0,0.22);
+    --shadow-md: 0 6px 20px rgba(0,0,0,0.25);
+    --shadow-lift: 0 3px 10px rgba(0,0,0,0.28);
+
+    --font-heading: 'Press Start 2P', 'Courier New', monospace;
+    --font-body: 'Inter', system-ui, -apple-system, sans-serif;
+  }
   * { box-sizing: border-box; }
   body {
-    font-family: system-ui, -apple-system, sans-serif;
+    font-family: var(--font-body);
     margin: 0;
-    padding: 2rem 1rem 4rem;
-    background: #f7f7f5;
-    color: #1a1a1a;
+    padding: 2.5rem 1.25rem 6.5rem;
+    background: var(--bg);
+    color: var(--text-on-dark);
     display: flex;
     flex-direction: column;
     align-items: center;
   }
-  @media (prefers-color-scheme: dark) {
-    body { background: #17171a; color: #f0f0f0; }
-    .card, #suggestions { background: #202024 !important; border-color: #333 !important; }
-    #search, .target-input { background: #202024; border-color: #333; color: #f0f0f0; }
+  /*
+    OSRS-flavor accent #1: the wordmark (icon + Press Start 2P text). Everything
+    else on the page is Inter — this is the one moment that's unmistakably
+    "the game's font." The mark itself is an original design (a two-tone
+    "flip" coin with a trend arrow) in the app's own palette — not a copy of
+    any real OSRS/Jagex logo.
+  */
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    position: relative;
+    padding-bottom: 0.8rem;
+    margin-bottom: 0.9rem;
   }
-  h1 { font-size: 1.4rem; margin: 0 0 0.3rem; }
-  .subtitle { font-size: 0.85rem; color: #888; margin-bottom: 1.5rem; }
+  .brand::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 2px;
+    border-radius: var(--radius-pill);
+    background: linear-gradient(90deg, var(--gold), transparent 80%);
+  }
+  .logo-mark { flex-shrink: 0; }
+  .logo-mark .lm-a { fill: var(--green); }
+  .logo-mark .lm-b { fill: var(--red); }
+  .logo-mark .lm-ring { fill: none; stroke: var(--gold); stroke-width: 3; }
+  .logo-mark .lm-arrow { fill: var(--gold); }
+  h1 {
+    font-family: var(--font-heading);
+    text-transform: uppercase;
+    font-size: 1.3rem;
+    line-height: 1.4;
+    letter-spacing: 0.02em;
+    margin: 0;
+    color: var(--gold);
+    text-shadow: 0 0 18px rgba(255,215,0,0.3), 0 2px 6px rgba(0,0,0,0.35);
+  }
+  .subtitle { font-size: 0.85rem; color: var(--text-on-dark-muted); margin-bottom: 1.75rem; text-align: center; }
   .search-wrap { position: relative; width: 100%; max-width: 420px; }
   #search {
     width: 100%;
-    padding: 0.7rem 0.9rem;
+    padding: 0.75rem 1rem;
     font-size: 1rem;
-    border-radius: 10px;
-    border: 1px solid #ccc;
-    background: #fff;
+    font-family: var(--font-body);
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: var(--panel);
+    color: var(--text-on-tan);
+    box-shadow: var(--shadow-sm);
+    transition: box-shadow 0.12s ease;
   }
+  #search::placeholder { color: var(--text-on-tan-muted); }
+  #search:focus { outline: 2px solid var(--gold); outline-offset: 2px; box-shadow: var(--shadow-md); }
   #suggestions {
     position: absolute;
-    top: 105%;
+    top: calc(100% + 6px);
     left: 0;
     right: 0;
-    background: #fff;
-    border: 1px solid #ddd;
-    border-radius: 10px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-md);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
     max-height: 260px;
     overflow-y: auto;
     z-index: 10;
     display: none;
   }
   #suggestions div {
-    padding: 0.5rem 0.9rem;
+    padding: 0.55rem 0.9rem;
     cursor: pointer;
     font-size: 0.9rem;
     display: flex;
     justify-content: space-between;
     gap: 0.5rem;
+    color: var(--text-on-tan);
+    border-bottom: 1px solid var(--divider-on-tan);
+    outline: 2px solid transparent;
+    outline-offset: -2px;
   }
-  #suggestions div:hover { background: rgba(0,0,0,0.06); }
-  @media (prefers-color-scheme: dark) {
-    #suggestions div:hover { background: rgba(255,255,255,0.08); }
-  }
+  #suggestions div:last-child { border-bottom: none; }
+  #suggestions div:hover { background: rgba(43,33,24,0.08); outline-color: var(--gold); }
+  .tag-meta { color: var(--text-on-tan); opacity: 0.62; }
   .toolbar {
     width: 100%;
     max-width: 900px;
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin: 1.5rem 0 1rem;
+    margin: 1.75rem 0 1.25rem;
     gap: 0.6rem;
   }
-  .toolbar-left { display: flex; align-items: center; gap: 0.6rem; font-size: 0.85rem; color: #888; }
+  .toolbar-left { display: flex; align-items: center; gap: 0.6rem; font-size: 0.85rem; color: var(--text-on-dark-muted); }
+  /*
+    Buttons: modern flat fill + soft resting shadow that grows and lifts the
+    button on hover, then flattens on click — a widely-recognized "this is
+    pressable" affordance, distinct from the plain gold-glow used on
+    non-interactive rows/cards below.
+  */
   button.btn {
-    border: 1px solid #ccc;
-    background: #fff;
-    border-radius: 8px;
-    padding: 0.5rem 1rem;
+    border: 1px solid var(--border);
+    background: var(--panel);
+    color: var(--text-on-tan);
+    box-shadow: var(--shadow-sm);
+    border-radius: var(--radius-sm);
+    padding: 0.55rem 1.1rem;
     cursor: pointer;
     font-size: 0.9rem;
+    font-weight: 600;
+    font-family: var(--font-body);
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+    transition: outline-color 0.12s ease, transform 0.08s ease, box-shadow 0.12s ease;
   }
-  button.btn.live-on { border-color: #1a7a3a; color: #1a7a3a; }
-  @media (prefers-color-scheme: dark) {
-    button.btn { background: #202024; border-color: #444; color: #f0f0f0; }
-  }
-  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 0.3rem; background: #999; }
-  .dot.on { background: #1a7a3a; }
+  button.btn:hover { outline-color: var(--gold); transform: translateY(-1px); box-shadow: var(--shadow-lift); }
+  button.btn:active { transform: translateY(0); box-shadow: var(--shadow-sm); }
+  button.btn:disabled { opacity: 0.5; cursor: default; outline-color: transparent; transform: none; box-shadow: none; }
+  button.btn.live-on { border-color: var(--green); color: var(--green); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 0.3rem; background: var(--border); }
+  .dot.on { background: var(--green); box-shadow: 0 0 6px rgba(46,204,113,0.8); }
   #watchlist {
     width: 100%;
     max-width: 900px;
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-    gap: 1rem;
+    gap: 1.25rem;
   }
   .card {
-    background: #fff;
-    border: 1px solid #e5e5e5;
-    border-radius: 12px;
-    padding: 1rem;
+    background: var(--panel);
+    color: var(--text-on-tan);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-sm);
+    border-radius: var(--radius-md);
+    padding: 1.25rem;
     position: relative;
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+    transition: outline-color 0.12s ease, box-shadow 0.12s ease;
   }
-  .card.alert-buy { border-color: #1a7a3a; box-shadow: 0 0 0 2px rgba(26,122,58,0.25); }
-  .card.alert-sell { border-color: #b3261e; box-shadow: 0 0 0 2px rgba(179,38,30,0.25); }
+  .card:hover { outline-color: var(--gold); box-shadow: var(--shadow-md); }
+  .card.alert-buy { border-color: var(--green); box-shadow: var(--shadow-sm), 0 0 0 2px rgba(46,204,113,0.4); }
+  .card.alert-sell { border-color: var(--red); box-shadow: var(--shadow-sm), 0 0 0 2px rgba(231,76,60,0.4); }
   .card .del {
     position: absolute;
-    top: 0.5rem;
-    right: 0.5rem;
+    top: 0.6rem;
+    right: 0.6rem;
     border: none;
     background: transparent;
-    color: #999;
+    color: rgba(43,33,24,0.55);
     font-size: 1.1rem;
     cursor: pointer;
     padding: 0.2rem 0.4rem;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
   }
-  .card .del:hover { color: #e33; background: rgba(230,50,50,0.1); }
-  .card-head { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.5rem; }
+  .card .del:hover { color: var(--red); background: rgba(231,76,60,0.12); }
+  .card-head { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.6rem; }
   .card-head img { width: 28px; height: 28px; object-fit: contain; }
   .card-head .name { font-weight: 600; font-size: 0.95rem; padding-right: 1.2rem; }
   .action-banner {
+    font-family: var(--font-body);
+    text-transform: uppercase;
     font-weight: 800;
     text-align: center;
-    padding: 0.4rem;
-    border-radius: 8px;
-    margin-bottom: 0.6rem;
-    font-size: 0.95rem;
-    letter-spacing: 0.03em;
+    padding: 0.55rem 0.5rem;
+    border-radius: var(--radius-sm);
+    margin-bottom: 0.7rem;
+    font-size: 0.82rem;
+    letter-spacing: 0.05em;
   }
-  .action-banner.buy { background: #1a7a3a; color: #fff; }
-  .action-banner.sell { background: #b3261e; color: #fff; }
-  .price-row { font-size: 1.5rem; font-weight: 700; margin: 0.2rem 0; }
-  .price-row small { font-size: 0.8rem; font-weight: 400; color: #888; }
-  .spread { font-size: 0.75rem; color: #888; margin-bottom: 0.4rem; }
-  .badges { display: flex; gap: 0.4rem; flex-wrap: wrap; margin: 0.4rem 0 0.5rem; }
+  .action-banner.buy { background: var(--green); color: var(--text-on-tan); }
+  .action-banner.sell { background: var(--red); color: var(--text-on-tan); }
+  /*
+    The price is the single most important number on the card: a plain gold
+    accent bar, nothing else — gold spent on purpose, not decoration.
+  */
+  .price-row {
+    font-size: 1.55rem;
+    font-weight: 800;
+    margin: 0.3rem 0;
+    color: var(--text-on-tan);
+    border-left: 3px solid var(--gold);
+    padding-left: 0.6rem;
+  }
+  .price-row small { font-size: 0.8rem; font-weight: 400; color: var(--text-on-tan-muted); }
+  .spread { font-size: 0.75rem; color: var(--text-on-tan-muted); margin-bottom: 0.5rem; }
+  .badges { display: flex; gap: 0.4rem; flex-wrap: wrap; margin: 0.4rem 0 0.6rem; }
   .badge {
     font-size: 0.72rem;
-    padding: 0.15rem 0.5rem;
-    border-radius: 999px;
-    font-weight: 600;
+    padding: 0.2rem 0.6rem;
+    border-radius: var(--radius-pill);
+    font-weight: 700;
   }
-  .up { color: #1a7a3a; background: rgba(26,122,58,0.12); }
-  .down { color: #b3261e; background: rgba(179,38,30,0.12); }
-  .flat { color: #888; background: rgba(136,136,136,0.12); }
+  .up { color: var(--text-on-tan); background: var(--green); }
+  .down { color: var(--text-on-tan); background: var(--red); }
+  .flat { color: var(--text-on-dark); background: var(--border); }
   .signal {
     display: inline-block;
-    font-size: 0.78rem;
+    font-size: 0.72rem;
     font-weight: 700;
-    padding: 0.25rem 0.6rem;
-    border-radius: 6px;
-    margin-bottom: 0.5rem;
+    padding: 0.35rem 0.7rem;
+    border-radius: var(--radius-pill);
+    margin-bottom: 0.6rem;
+    border: 1px solid transparent;
   }
-  .signal.STRONGBUY { background: #1a7a3a; color: #fff; }
-  .signal.BUY { background: rgba(26,122,58,0.15); color: #1a7a3a; }
-  .signal.HOLD { background: rgba(136,136,136,0.15); color: #666; }
-  .signal.CONSIDERSELLING { background: rgba(230,140,20,0.15); color: #c07000; }
-  .flags { display: flex; flex-direction: column; gap: 0.2rem; margin: 0.3rem 0 0.5rem; }
+  /*
+    OSRS-flavor accent #2: STRONGBUY is the single highest-priority call to
+    action a trader can see. Every other signal/badge/pill in the app is a
+    soft modern rounded chip — this one alone keeps sharp corners, a small
+    carved inset bevel and a solid gold frame, so it visually breaks the
+    pattern on purpose and reads as "this one is special," both
+    semantically and visually.
+  */
+  .signal.STRONGBUY {
+    background: var(--green);
+    color: var(--text-on-tan);
+    border: 2px solid var(--gold);
+    border-radius: 0;
+    box-shadow: var(--bevel-accent);
+  }
+  .signal.BUY { background: rgba(46,204,113,0.35); color: var(--text-on-tan); border-color: var(--green); }
+  .signal.HOLD { background: rgba(90,74,50,0.25); color: var(--text-on-tan); border-color: var(--border); }
+  .signal.CONSIDERSELLING { background: rgba(255,215,0,0.35); color: var(--text-on-tan); border-color: var(--gold); }
+  .flags { display: flex; flex-direction: column; gap: 0.25rem; margin: 0.3rem 0 0.6rem; }
   .flag-chip {
     font-size: 0.72rem;
-    padding: 0.2rem 0.5rem;
-    border-radius: 6px;
-    background: rgba(230,140,20,0.12);
-    color: #c07000;
+    padding: 0.25rem 0.6rem;
+    border-radius: var(--radius-pill);
+    background: rgba(255,215,0,0.3);
+    border: 1px solid var(--gold);
+    color: var(--text-on-tan);
     font-weight: 600;
   }
-  canvas.spark { width: 100%; height: 50px; display: block; margin: 0.3rem 0; }
-  .stats { font-size: 0.78rem; color: #666; display: grid; grid-template-columns: 1fr 1fr; gap: 0.2rem 0.5rem; margin-bottom: 0.6rem; }
-  @media (prefers-color-scheme: dark) { .stats { color: #aaa; } }
-  .stats b { color: inherit; font-weight: 600; }
+  canvas.spark { width: 100%; height: 50px; display: block; margin: 0.4rem 0; }
+  .stats { font-size: 0.78rem; color: var(--text-on-tan-muted); display: grid; grid-template-columns: 1fr 1fr; gap: 0.25rem 0.5rem; margin-bottom: 0.7rem; }
+  .stats b { color: var(--text-on-tan); font-weight: 700; }
   .targets { display: flex; gap: 0.5rem; margin-top: 0.5rem; }
   .target-field { flex: 1; }
-  .target-field label { display: block; font-size: 0.68rem; color: #888; margin-bottom: 0.15rem; }
+  .target-field label { display: block; font-size: 0.68rem; color: var(--text-on-tan-muted); margin-bottom: 0.15rem; }
   .target-input {
     width: 100%;
-    padding: 0.35rem 0.4rem;
+    padding: 0.4rem 0.5rem;
     font-size: 0.82rem;
-    border-radius: 6px;
-    border: 1px solid #ccc;
-    background: #fff;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: rgba(43,33,24,0.06);
+    color: var(--text-on-tan);
+    font-family: var(--font-body);
+    transition: box-shadow 0.12s ease;
   }
-  .updated { font-size: 0.68rem; color: #aaa; margin-top: 0.4rem; }
-  .empty { color: #888; font-size: 0.9rem; margin-top: 2rem; }
+  .target-input:focus { outline: 2px solid var(--gold); outline-offset: 1px; }
+  .updated { font-size: 0.68rem; color: var(--text-on-tan-muted); margin-top: 0.5rem; }
+  .empty { color: var(--text-on-dark-muted); font-size: 0.9rem; margin-top: 2rem; }
 
-  .badge-row-label { font-size: 0.62rem; color: #aaa; text-transform: uppercase; letter-spacing: 0.04em; margin: 0.3rem 0 0.15rem; }
-  .caution { font-size: 0.7rem; color: #c07000; background: rgba(230,140,20,0.1); border-radius: 6px; padding: 0.3rem 0.5rem; margin-bottom: 0.5rem; line-height: 1.3; }
+  .badge-row-label { font-size: 0.62rem; color: var(--text-on-tan-muted); text-transform: uppercase; letter-spacing: 0.04em; margin: 0.35rem 0 0.15rem; display: flex; align-items: center; gap: 0.3rem; }
+  /* Small CSS-only tooltip explaining the trend windows right where the badges
+     are, so the full explainer (kept in Settings too) doesn't have to be a
+     section-switch away. Positioned to open UPWARD and z-indexed above the
+     card's own content, but never touches .card's outline/box-shadow hover
+     styling, so the two effects can't collide. */
+  .info-tip { position: relative; display: inline-flex; text-transform: none; letter-spacing: normal; }
+  .info-tip-icon {
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    border: 1px solid var(--border);
+    color: var(--text-on-tan-muted);
+    font-size: 0.58rem;
+    font-weight: 700;
+    font-style: normal;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: help;
+    line-height: 1;
+  }
+  .info-tip-text {
+    position: absolute;
+    bottom: calc(100% + 6px);
+    left: 0;
+    width: 220px;
+    max-width: 60vw;
+    background: var(--border);
+    color: var(--text-on-dark);
+    font-size: 0.68rem;
+    font-weight: 400;
+    line-height: 1.4;
+    padding: 0.5rem 0.6rem;
+    border-radius: var(--radius-sm);
+    box-shadow: var(--shadow-md);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity 0.15s ease, transform 0.15s ease;
+    transform: translateY(4px);
+    z-index: 5;
+  }
+  .info-tip:hover .info-tip-text,
+  .info-tip:focus .info-tip-text,
+  .info-tip:focus-within .info-tip-text {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
+  }
+  .caution {
+    font-size: 0.7rem;
+    color: var(--text-on-tan);
+    background: rgba(255,215,0,0.14);
+    border-left: 3px solid var(--gold);
+    border-radius: var(--radius-sm);
+    padding: 0.4rem 0.6rem;
+    margin-bottom: 0.6rem;
+    line-height: 1.35;
+  }
   .caution ul { margin: 0.2rem 0 0; padding-left: 1rem; }
-  .profit-line { font-size: 0.78rem; margin-bottom: 0.4rem; }
-  .profit-line b.pos { color: #1a7a3a; }
-  .profit-line b.neg { color: #b3261e; }
+  .profit-line { font-size: 0.78rem; margin-bottom: 0.5rem; color: var(--text-on-tan); }
+  .profit-line b.pos { color: var(--text-on-tan); background: var(--green); padding: 0.05rem 0.4rem; border-radius: var(--radius-pill); font-weight: 800; }
+  .profit-line b.neg { color: var(--text-on-tan); background: var(--red); padding: 0.05rem 0.4rem; border-radius: var(--radius-pill); font-weight: 800; }
 
   .long-term-note {
     width: 100%;
     max-width: 900px;
     font-size: 0.78rem;
-    color: #888;
-    background: rgba(136,136,136,0.08);
-    border-radius: 8px;
-    padding: 0.6rem 0.9rem;
-    margin-bottom: 1rem;
+    color: var(--text-on-dark-muted);
+    background: rgba(240,230,210,0.06);
+    border: 1px solid var(--divider-on-dark);
+    border-radius: var(--radius-md);
+    padding: 0.7rem 1rem;
+    margin-bottom: 1.25rem;
   }
 
+  /* Alerts used to be a collapsible <details> tucked under the toolbar; it's
+     now a full dock section, so the panel is just a plain content card and
+     the old "summary" disclosure row becomes a plain header line. */
   #alerts-panel {
     width: 100%;
     max-width: 900px;
-    margin-bottom: 1rem;
-    border: 1px solid #e5e5e5;
-    border-radius: 10px;
-    background: #fff;
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-sm);
+    border-radius: var(--radius-md);
+    background: var(--panel);
+    color: var(--text-on-tan);
+    overflow: hidden;
   }
-  #alerts-panel summary {
-    cursor: pointer;
-    padding: 0.6rem 0.9rem;
+  .alerts-panel-head {
+    padding: 0.7rem 1rem;
     font-size: 0.85rem;
-    font-weight: 600;
+    font-weight: 700;
+    border-bottom: 1px solid var(--divider-on-tan);
   }
-  #alerts-list { max-height: 200px; overflow-y: auto; padding: 0 0.9rem 0.7rem; }
-  .alert-row { font-size: 0.78rem; padding: 0.3rem 0; border-top: 1px solid #eee; color: #555; }
+  #alerts-count { background: var(--gold); color: var(--text-on-tan); padding: 0.05rem 0.5rem; border-radius: var(--radius-pill); font-weight: 700; font-size: 0.75rem; margin-left: 0.4rem; }
+  #alerts-list { max-height: 55vh; overflow-y: auto; padding: 0 1rem 0.8rem; }
+  .alert-row { font-size: 0.78rem; padding: 0.35rem 0; border-top: 1px solid var(--divider-on-tan); color: var(--text-on-tan-muted); }
   .alert-row:first-child { border-top: none; }
-  .alert-row .t { color: #aaa; margin-right: 0.4rem; }
-  @media (prefers-color-scheme: dark) {
-    #alerts-panel { background: #202024; border-color: #333; }
-    .alert-row { border-color: #333; color: #ccc; }
-  }
+  .alert-row .t { color: var(--border); margin-right: 0.4rem; font-weight: 600; }
 
   #scanner {
     width: 100%;
     max-width: 1100px;
-    margin-bottom: 2rem;
+    margin-bottom: 2.5rem;
   }
-  #scanner h2 { font-size: 1.1rem; margin: 0 0 0.2rem; }
-  .scan-meta { font-size: 0.75rem; color: #888; margin-bottom: 0.8rem; }
-  .scan-note { font-size: 0.72rem; color: #aaa; margin-bottom: 0.8rem; line-height: 1.4; }
+  /*
+    "Market Scanner" is the one other place Press Start 2P is allowed to
+    appear, as explicitly scoped — a section title, not a pattern to repeat
+    on every heading/label in the scanner below it (those all stay Inter).
+  */
+  #scanner h2 {
+    font-family: var(--font-heading);
+    text-transform: uppercase;
+    font-size: 1rem;
+    letter-spacing: 0.02em;
+    margin: 0 0 1.1rem;
+    padding-bottom: 0.6rem;
+    color: var(--gold);
+    text-shadow: 0 0 12px rgba(255,215,0,0.25);
+    position: relative;
+  }
+  #scanner h2::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 160px;
+    max-width: 100%;
+    height: 2px;
+    border-radius: var(--radius-pill);
+    background: linear-gradient(90deg, var(--gold), transparent 90%);
+  }
+  .scan-meta { font-size: 0.75rem; color: var(--text-on-dark-muted); margin-bottom: 0.8rem; }
+  .scan-note { font-size: 0.72rem; color: var(--text-on-dark-muted); margin-bottom: 0.8rem; line-height: 1.4; }
 
   .filters {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.6rem;
-    margin-bottom: 0.8rem;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
     align-items: flex-end;
   }
-  .filter-field label { display: block; font-size: 0.68rem; color: #888; margin-bottom: 0.2rem; }
-  .filter-field input, .filter-field select {
-    padding: 0.4rem 0.5rem;
+  .filter-field label { display: block; font-size: 0.68rem; color: var(--text-on-dark-muted); margin-bottom: 0.25rem; }
+  .filter-field input {
+    padding: 0.45rem 0.6rem;
     font-size: 0.85rem;
-    border-radius: 6px;
-    border: 1px solid #ccc;
-    background: #fff;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: var(--panel);
+    color: var(--text-on-tan);
+    font-family: var(--font-body);
+    transition: box-shadow 0.12s ease;
   }
-  @media (prefers-color-scheme: dark) {
-    .filter-field input, .filter-field select { background: #202024; border-color: #333; color: #f0f0f0; }
+  .filter-field input:focus, .target-input:focus {
+    box-shadow: var(--shadow-sm);
   }
+  /* Custom select: native <select> chrome (the OS-default arrow especially)
+     is stripped and replaced with a hand-drawn chevron on the wrapper, so
+     the CLOSED control matches the rest of the modern UI instead of
+     reading as a bare, unstyled, "Windows 98" browser default. The option
+     list itself is native (browsers don't allow deep styling of it), but
+     the part the user actually looks at before opening it is fully themed. */
+  .select-wrap { position: relative; }
+  .select-wrap select {
+    width: 100%;
+    appearance: none;
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    padding: 0.45rem 2rem 0.45rem 0.6rem;
+    font-size: 0.85rem;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: var(--panel);
+    color: var(--text-on-tan);
+    font-family: var(--font-body);
+    cursor: pointer;
+    transition: box-shadow 0.12s ease, outline-color 0.12s ease;
+  }
+  .select-wrap select:focus {
+    outline: 2px solid var(--gold);
+    outline-offset: 1px;
+    box-shadow: var(--shadow-sm);
+  }
+  .select-wrap select:-moz-focusring { color: transparent; text-shadow: 0 0 0 var(--text-on-tan); }
+  .select-wrap::after {
+    content: '';
+    position: absolute;
+    right: 0.85rem;
+    top: 50%;
+    width: 7px;
+    height: 7px;
+    border-right: 2px solid var(--border);
+    border-bottom: 2px solid var(--border);
+    transform: translateY(-65%) rotate(45deg);
+    pointer-events: none;
+    transition: border-color 0.12s ease;
+  }
+  .select-wrap:focus-within::after { border-color: var(--gold); }
+  /* Number-input spinner chrome is a second common "native OS control" leak — hide
+     it uniformly so every gp/percent field looks like the same custom control. */
+  input[type="number"] { -moz-appearance: textfield; }
+  input[type="number"]::-webkit-inner-spin-button,
+  input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 
-  .scan-tabs { display: flex; gap: 0.4rem; margin-bottom: 0.8rem; border-bottom: 1px solid #e5e5e5; }
-  @media (prefers-color-scheme: dark) { .scan-tabs { border-color: #333; } }
+  .scan-tabs { display: flex; gap: 0.4rem; margin-bottom: 1rem; border-bottom: 2px solid var(--divider-on-dark); }
   .scan-tab {
     border: none;
     background: transparent;
-    padding: 0.5rem 0.9rem;
+    padding: 0.55rem 1rem;
     font-size: 0.85rem;
     cursor: pointer;
-    color: #888;
+    color: var(--text-on-dark-muted);
     border-bottom: 2px solid transparent;
+    font-family: var(--font-body);
   }
-  .scan-tab.active { color: #1a1a1a; border-color: #1a7a3a; font-weight: 600; }
-  @media (prefers-color-scheme: dark) { .scan-tab.active { color: #f0f0f0; } }
+  .scan-tab.active { color: var(--gold); border-color: var(--gold); font-weight: 700; }
 
   .scan-panel { display: none; }
   .scan-panel.active { display: block; }
-  .scan-empty { color: #888; font-size: 0.85rem; padding: 1rem 0; }
+  .scan-empty { color: var(--text-on-dark-muted); font-size: 0.85rem; padding: 1rem 0; }
 
-  .scan-list { display: flex; flex-direction: column; gap: 0.5rem; }
+  .scan-list-header,
   .scan-row {
     display: grid;
-    grid-template-columns: auto 1.3fr 0.8fr 0.8fr 0.7fr 0.6fr 90px 70px;
+    grid-template-columns: auto 1.1fr 0.55fr 0.55fr 0.55fr 0.45fr 0.65fr 0.55fr 90px 70px;
     align-items: center;
     gap: 0.6rem;
-    background: #fff;
-    border: 1px solid #e5e5e5;
-    border-radius: 10px;
-    padding: 0.5rem 0.7rem;
-    font-size: 0.8rem;
   }
-  @media (prefers-color-scheme: dark) { .scan-row { background: #202024; border-color: #333; } }
+  .scan-list-header {
+    padding: 0.3rem 0.9rem 0.5rem;
+    font-size: 0.64rem;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--text-on-dark-muted);
+  }
+  .scan-list { display: flex; flex-direction: column; gap: 0.6rem; }
+  .scan-row {
+    background: var(--panel);
+    color: var(--text-on-tan);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-sm);
+    border-radius: var(--radius-md);
+    padding: 0.6rem 0.9rem;
+    font-size: 0.8rem;
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+    transition: outline-color 0.12s ease, box-shadow 0.12s ease;
+  }
+  .scan-row:hover { outline-color: var(--gold); box-shadow: var(--shadow-md); }
   .scan-row img { width: 24px; height: 24px; object-fit: contain; }
-  .scan-row .item-name { font-weight: 600; }
-  .scan-row .item-cat { font-size: 0.68rem; color: #888; }
+  .scan-row .item-name { font-weight: 700; }
+  .scan-row .item-cat { font-size: 0.68rem; color: var(--border); }
   .scan-row .num { text-align: right; font-variant-numeric: tabular-nums; }
-  .scan-row .num.pos { color: #1a7a3a; }
-  .scan-row .num.neg { color: #b3261e; }
+  .scan-row .num.pos { color: var(--text-on-tan); background: var(--green); padding: 0.05rem 0.35rem; border-radius: var(--radius-pill); font-weight: 700; }
+  .scan-row .num.neg { color: var(--text-on-tan); background: var(--red); padding: 0.05rem 0.35rem; border-radius: var(--radius-pill); font-weight: 700; }
   .scan-row canvas.mini-chart { width: 90px; height: 30px; display: block; }
-  .risk-pill { font-size: 0.68rem; padding: 0.15rem 0.45rem; border-radius: 999px; font-weight: 600; text-align: center; }
-  .risk-pill.Low { background: rgba(26,122,58,0.15); color: #1a7a3a; }
-  .risk-pill.Medium { background: rgba(230,140,20,0.15); color: #c07000; }
-  .risk-pill.High { background: rgba(179,38,30,0.15); color: #b3261e; }
-  .risk-pill.Unknown { background: rgba(136,136,136,0.15); color: #888; }
+  .risk-pill { font-size: 0.68rem; padding: 0.2rem 0.55rem; border-radius: var(--radius-pill); font-weight: 700; text-align: center; }
+  .risk-pill.Low { background: var(--green); color: var(--text-on-tan); }
+  .risk-pill.Medium { background: var(--border-dark); color: var(--text-on-dark); }
+  .risk-pill.High { background: var(--red); color: var(--text-on-tan); }
+  .risk-pill.Unknown { background: var(--border); color: var(--text-on-dark); }
   .scan-row button.add-btn {
-    border: 1px solid #ccc;
-    background: transparent;
-    border-radius: 6px;
-    padding: 0.3rem 0.5rem;
+    border: 1px solid var(--border);
+    background: rgba(43,33,24,0.06);
+    color: var(--text-on-tan);
+    border-radius: var(--radius-sm);
+    padding: 0.35rem 0.6rem;
     font-size: 0.72rem;
     cursor: pointer;
+    font-family: var(--font-body);
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+    transition: outline-color 0.12s ease, transform 0.08s ease;
   }
+  .scan-row button.add-btn:hover { outline-color: var(--gold); transform: translateY(-1px); }
+  .scan-row button.add-btn:active { transform: translateY(0); }
+  .scan-row button.add-btn:disabled { opacity: 0.5; cursor: default; outline-color: transparent; transform: none; }
 
   .dangerous-panel {
-    margin-top: 1rem;
-    border: 1px solid rgba(179,38,30,0.3);
-    border-radius: 10px;
-    background: rgba(179,38,30,0.05);
+    margin-top: 1.25rem;
+    border: 1px solid var(--red);
+    box-shadow: var(--shadow-sm);
+    border-radius: var(--radius-md);
+    background: var(--panel);
+    overflow: hidden;
   }
-  .dangerous-panel summary { cursor: pointer; padding: 0.6rem 0.9rem; font-size: 0.82rem; font-weight: 600; color: #b3261e; }
-  .dangerous-panel .scan-list { padding: 0 0.7rem 0.7rem; }
+  .dangerous-panel summary { cursor: pointer; padding: 0.7rem 1rem; font-size: 0.82rem; font-weight: 700; color: var(--text-on-tan); }
+  #dangerous-count { background: var(--red); color: var(--text-on-tan); padding: 0.05rem 0.5rem; border-radius: var(--radius-pill); font-weight: 700; font-size: 0.75rem; }
+  .dangerous-panel .scan-list { padding: 0 0.9rem 0.9rem; }
 
   @media (max-width: 700px) {
     .scan-row { grid-template-columns: auto 1fr; grid-auto-rows: auto; }
     .scan-row canvas.mini-chart { display: none; }
+    .scan-list-header { display: none; }
+  }
+
+  /* ================= desktop dashboard mode ================= */
+  /* On narrow/mobile screens (<=700px, matching the scan-row breakpoint above
+     for consistency) this wrapper is just a plain flex column and the normal
+     one-section-at-a-time .app-section/.active rules below fully apply —
+     Tracked/Alerts/Market Scan behave exactly like the tabbed system did
+     before. Settings is deliberately NOT part of this wrapper (dock/palette
+     only, never part of the glanceable grid), so its own .app-section/.active
+     visibility rule already handles it correctly at every width unchanged. */
+  .dashboard-grid { width: 100%; display: flex; flex-direction: column; align-items: center; }
+  @media (min-width: 701px) {
+    .dashboard-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 1.5rem;
+      max-width: 1400px;
+      /* Override the mobile flex layout's align-items: center — grid rows
+         size to their tallest panel (Market Scanner's long list), and
+         "center" would float the shorter panels in the middle of that
+         height instead of pinning them to the top of the row. */
+      align-items: start;
+    }
+    /* When Settings has focus, the grid steps aside entirely rather than
+       showing four things at once — Settings still isn't part of the grid. */
+    body[data-active-section="settings"] .dashboard-grid { display: none; }
+    .dashboard-grid .app-section {
+      display: flex !important;
+      animation: none;
+      width: 100%;
+      opacity: 0.5;
+      filter: saturate(0.75);
+      cursor: pointer;
+      border: 1px solid var(--divider-on-dark);
+      background: rgba(240,230,210,0.03);
+      border-radius: var(--radius-md);
+      padding: 1rem;
+      transition: opacity 0.2s ease, filter 0.2s ease, box-shadow 0.2s ease;
+    }
+    /* Reuses the same gold-highlight language as the dock's own active state. */
+    .dashboard-grid .app-section.active {
+      opacity: 1;
+      filter: none;
+      box-shadow: 0 0 0 2px var(--gold);
+      cursor: default;
+    }
+    /* Dimmed panels: the whole panel is still the click target (to bring it
+       into focus), but its interactive descendants are inert so a first
+       click doesn't also fire a button/input underneath. */
+    .dashboard-grid .app-section:not(.active) * { pointer-events: none; }
+    .dashboard-grid .app-section > * { max-width: none; }
+    /* The scanner's dense 10-column row grid needs real width to avoid
+       overlapping text; a dashboard column is much narrower than a full-width
+       section even on a wide monitor, so it falls back to the same simplified
+       2-column row layout used at the true mobile breakpoint. */
+    .dashboard-grid #section-scan .scan-row { grid-template-columns: auto 1fr; grid-auto-rows: auto; }
+    .dashboard-grid #section-scan .scan-row canvas.mini-chart { display: none; }
+    .dashboard-grid #section-scan .scan-list-header { display: none; }
+  }
+
+  /* ================= section system ================= */
+  /* Each top-level area (Tracked Items / Alerts / Market Scan / Settings) is
+     a full section, shown one at a time. A section repeats body's own
+     flex/center layout so every existing max-width child (#watchlist,
+     #alerts-panel, #scanner, .long-term-note, ...) keeps centering exactly
+     as it did when those were plain body children — nothing in their own
+     CSS needed to change to move here. */
+  .app-section { display: none; width: 100%; }
+  .app-section.active {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    /* Ease-out-expo: fast start, long smooth settle, no overshoot — the same
+       curve most native mobile "switch tab / push content" transitions use
+       (as opposed to a linear/plain "ease", which reads as basic CSS).
+       animation-fill-mode: both keeps the end state pinned even if a rapid
+       re-tap interrupts it, so nothing can visually snap or half-finish. */
+    animation: sectionIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  @keyframes sectionIn {
+    from { opacity: 0; transform: translateY(10px) scale(0.98); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  .section-title {
+    width: 100%;
+    max-width: 900px;
+    font-family: var(--font-body);
+    font-size: 1.05rem;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    color: var(--text-on-dark);
+    margin: 0 0 1.1rem;
+    padding-bottom: 0.6rem;
+    border-bottom: 1px solid var(--divider-on-dark);
+  }
+
+  /* ================= settings ================= */
+  .settings-group { width: 100%; max-width: 500px; margin-bottom: 1.75rem; }
+  .settings-label { display: block; font-weight: 600; font-size: 0.85rem; margin-bottom: 0.5rem; color: var(--text-on-dark); }
+  .settings-hint { font-size: 0.72rem; color: var(--text-on-dark-muted); margin-top: 0.5rem; line-height: 1.4; }
+  .settings-select { max-width: 220px; }
+
+  /* ================= command palette (secondary nav) ================= */
+  .cmdk-trigger {
+    position: fixed;
+    top: 1rem;
+    right: 1rem;
+    width: 40px;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--panel);
+    color: var(--text-on-tan);
+    box-shadow: var(--shadow-sm);
+    cursor: pointer;
+    z-index: 30;
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+    transition: outline-color 0.12s ease, box-shadow 0.12s ease,
+      transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1);
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+  .cmdk-trigger:hover { outline-color: var(--gold); box-shadow: var(--shadow-lift); transform: translateY(-1px); }
+  /* Same tactile press language as the dock: this is the primary way to open
+     the palette on mobile (no Ctrl+K there), so it needs its own real touch
+     feedback, not just a hover state that never fires on a touchscreen. */
+  .cmdk-trigger:active { transform: scale(0.9); transition: transform 0.08s linear; }
+  .cmdk-trigger svg { width: 18px; height: 18px; }
+  .cmdk-overlay {
+    position: fixed;
+    /* dvh instead of vh: on mobile, vh is the LAYOUT viewport (ignores the
+       on-screen keyboard), so a keyboard opening after #cmdk-input focuses
+       can leave a plain `inset:0` overlay sized wrong / scrollable behind the
+       keyboard. dvh tracks the actual visible viewport as it shrinks, so the
+       backdrop and the box's own max-height (below) resize with it instead
+       of jumping. */
+    inset: 0;
+    height: 100dvh;
+    background: rgba(0,0,0,0.55);
+    display: none;
+    align-items: flex-start;
+    justify-content: center;
+    padding-top: min(12dvh, 110px);
+    z-index: 50;
+  }
+  /* Backdrop just fades — fast and simple, since it's not the thing the eye
+     tracks. The box below carries the actual "considered" motion. */
+  .cmdk-overlay.open { display: flex; animation: overlayIn 0.16s ease-out both; }
+  @keyframes overlayIn { from { opacity: 0; } to { opacity: 1; } }
+  /* This is one of the couple of places (along with the dock below) that
+     leans harder into the carved-panel look as deliberate flavor, the same
+     way STRONGBUY does — a "special" surface, not the app's default.
+     The box gets the same ease-out-expo entrance as section switches, for
+     one consistent "app-wide" motion language rather than every overlay
+     inventing its own feel. */
+  .cmdk-box {
+    width: 100%;
+    max-width: 480px;
+    max-height: min(70dvh, 460px);
+    margin: 0 1rem;
+    display: flex;
+    flex-direction: column;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    box-shadow: var(--bevel-accent), var(--shadow-md);
+    overflow: hidden;
+    animation: cmdkBoxIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  @keyframes cmdkBoxIn {
+    from { opacity: 0; transform: translateY(10px) scale(0.97); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  #cmdk-input {
+    width: 100%;
+    flex: none;
+    border: none;
+    border-bottom: 1px solid var(--divider-on-tan);
+    background: transparent;
+    color: var(--text-on-tan);
+    font-family: var(--font-body);
+    font-size: 1rem;
+    padding: 0.9rem 1rem;
+  }
+  #cmdk-input:focus { outline: none; }
+  /* flex:1 + min-height:0 so this scrolls WITHIN .cmdk-box's own dvh-based
+     max-height (the classic flexbox fix — without min-height:0 a flex child
+     won't shrink below its content size, so it would just push the box
+     taller instead of scrolling, undermining the keyboard-safety above). */
+  .cmdk-results { flex: 1; min-height: 0; max-height: 320px; overflow-y: auto; }
+  .cmdk-result {
+    padding: 0.65rem 1rem;
+    cursor: pointer;
+    font-size: 0.88rem;
+    color: var(--text-on-tan);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    outline: 2px solid transparent;
+    outline-offset: -2px;
+  }
+  .cmdk-result:hover, .cmdk-result.sel { background: rgba(43,33,24,0.08); outline-color: var(--gold); }
+  .cmdk-empty { padding: 0.8rem 1rem; font-size: 0.85rem; color: var(--text-on-tan-muted); }
+
+  /* ================= bottom dock (primary nav) ================= */
+  .dock {
+    position: fixed;
+    left: 50%;
+    bottom: 1rem;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 0.3rem;
+    padding: 0.5rem;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    box-shadow: var(--bevel-accent), var(--shadow-md);
+    z-index: 40;
+  }
+  .dock-item {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.2rem;
+    width: 64px;
+    min-height: 48px;
+    padding: 0.6rem 0.3rem 0.5rem;
+    border: none;
+    background: transparent;
+    border-radius: var(--radius-sm);
+    color: var(--text-on-tan-muted);
+    cursor: pointer;
+    font-family: var(--font-body);
+    font-size: 0.62rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+    /* Two different feels on purpose: color/bg/outline settle at a normal
+       calm rate, but the press-scale (below) snaps back with a tiny spring
+       overshoot — the same "quick down, bouncy up" language flagship phone
+       nav bars use for a tap, not a native <button>'s default lack of any
+       feedback at all. -webkit-tap-highlight-color removes the gray flash
+       Android/Chrome draws on tap, which otherwise fights our own feedback. */
+    transition: color 0.12s ease, background-color 0.12s ease, outline-color 0.12s ease,
+      transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+  .dock-item svg { width: 20px; height: 20px; }
+  .dock-item:hover { color: var(--text-on-tan); background: rgba(43,33,24,0.08); outline-color: var(--gold); }
+  .dock-item.active { color: var(--text-on-tan); background: rgba(255,215,0,0.18); box-shadow: 0 0 0 2px var(--gold); }
+  /* Immediate tactile feedback on press — the part touchscreens actually need,
+     since :hover doesn't meaningfully exist on mobile. Snaps down fast (0.08s
+     linear, no easing curve to wait out) so it feels instant under the thumb;
+     the release back to scale(1) uses the slower spring transition above. */
+  .dock-item:active { transform: scale(0.92); transition: transform 0.08s linear; }
+  .dock-pulse {
+    position: absolute;
+    top: 4px;
+    right: 11px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--gold);
+    display: none;
+  }
+  .dock-pulse.show { display: block; animation: pulseGlow 1.6s ease-in-out infinite; }
+  @keyframes pulseGlow {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(255,215,0,0.55); }
+    50% { box-shadow: 0 0 0 6px rgba(255,215,0,0); }
+  }
+  @media (max-width: 380px) {
+    .dock-item { width: 54px; font-size: 0.56rem; }
+  }
+
+  /* ================= first-time hint ================= */
+  .hint-bubble {
+    position: fixed;
+    bottom: calc(1rem + 78px);
+    left: 50%;
+    transform: translateX(-50%);
+    width: calc(100% - 2rem);
+    max-width: 300px;
+    background: var(--panel);
+    color: var(--text-on-tan);
+    border: 1px solid var(--gold);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-md);
+    padding: 0.8rem 1rem;
+    font-size: 0.8rem;
+    line-height: 1.4;
+    z-index: 45;
+    display: none;
+  }
+  .hint-bubble.show { display: block; animation: sectionIn 0.3s cubic-bezier(0.22, 1, 0.36, 1) both; }
+  .hint-bubble kbd {
+    background: var(--border);
+    color: var(--text-on-dark);
+    border-radius: 4px;
+    padding: 0.05rem 0.35rem;
+    font-size: 0.75rem;
+    font-family: var(--font-body);
+  }
+  .hint-dismiss {
+    display: block;
+    margin: 0.5rem 0 0 auto;
+    border: none;
+    background: transparent;
+    color: var(--gold);
+    font-weight: 700;
+    font-size: 0.78rem;
+    cursor: pointer;
+    padding: 0.2rem 0.4rem;
   }
 </style>
 </head>
 <body>
-  <h1>OSRS Grand Exchange Tracker</h1>
-  <div class="subtitle">Old School RuneScape &middot; live prices via the OSRS Wiki Real-time Prices API</div>
+  <button id="cmdk-trigger" class="cmdk-trigger" aria-label="Open command palette (Ctrl+K)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="11" cy="11" r="7"></circle>
+      <path d="M21 21l-4.35-4.35"></path>
+    </svg>
+  </button>
 
+  <div class="brand">
+    <svg class="logo-mark" width="36" height="36" viewBox="0 0 40 40" role="img" aria-label="Flip Watch logo">
+      <circle class="lm-a" cx="20" cy="20" r="17"></circle>
+      <path class="lm-b" d="M20 3 A17 17 0 0 1 20 37 Z"></path>
+      <circle class="lm-ring" cx="20" cy="20" r="16"></circle>
+      <path class="lm-arrow" d="M20 11 L13 21 L17 21 L17 27 L23 27 L23 21 L27 21 Z"></path>
+    </svg>
+    <h1>Flip Watch</h1>
+  </div>
+  <div class="subtitle">Old School RuneScape flipping tracker &middot; live prices via the OSRS Wiki Real-time Prices API</div>
+
+  <!-- Search/add-item stays global (not tucked inside one section): adding an item is a
+       cross-cutting action already reachable from the Market Scan section's own "+ Watch"
+       buttons, so the primary search box needs to be reachable everywhere too, not just
+       from Tracked Items. -->
   <div class="search-wrap">
     <input id="search" type="text" placeholder="Search any item (e.g. Yew logs, Dragon bones)..." autocomplete="off" />
     <div id="suggestions"></div>
   </div>
 
-  <div class="toolbar">
-    <div class="toolbar-left">
-      <span><span id="live-dot" class="dot"></span><span id="live-status">Live: off</span></span>
-      <span id="last-updated"></span>
+  <div class="dashboard-grid">
+  <section id="section-tracked" class="app-section active">
+    <h2 class="section-title">Tracked Items</h2>
+
+    <!-- Live tracker controls live here (not global) because they specifically drive
+         Tracked Items' own data refresh; the interval itself keeps running in the
+         background even while another section is active. -->
+    <div class="toolbar">
+      <div class="toolbar-left">
+        <span><span id="live-dot" class="dot"></span><span id="live-status">Live: off</span></span>
+        <span id="last-updated"></span>
+      </div>
+      <div style="display:flex; gap:0.5rem;">
+        <button id="live-toggle" class="btn">Start live tracker</button>
+        <button id="refresh-all" class="btn">Refresh now</button>
+      </div>
     </div>
-    <div style="display:flex; gap:0.5rem;">
-      <button id="live-toggle" class="btn">Start live tracker</button>
-      <button id="refresh-all" class="btn">Refresh now</button>
+
+    <div id="watchlist"></div>
+    <div id="empty-msg" class="empty" style="display:none;">No items yet — search above to add one.</div>
+  </section>
+
+  <section id="section-alerts" class="app-section">
+    <h2 class="section-title">Alerts</h2>
+    <div id="alerts-panel">
+      <div class="alerts-panel-head">Hourly spike/volume checks <span id="alerts-count"></span></div>
+      <div id="alerts-list"></div>
     </div>
+  </section>
+
+  <section id="section-scan" class="app-section">
+    <div id="scanner">
+      <h2>Market Scanner</h2>
+      <div class="scan-meta" id="scan-meta">Loading scan results…</div>
+      <div class="scan-note" id="scan-note"></div>
+
+      <div class="filters">
+        <div class="filter-field">
+          <label>Cash stack (gp)</label>
+          <input type="number" id="filter-cash" placeholder="any" min="0" />
+        </div>
+        <div class="filter-field">
+          <label>Min ROI %</label>
+          <input type="number" id="filter-roi" placeholder="any" step="0.1" />
+        </div>
+        <div class="filter-field">
+          <label>Risk level</label>
+          <div class="select-wrap">
+            <select id="filter-risk">
+              <option value="Any">Any</option>
+              <option value="Low">Low</option>
+              <option value="Medium">Medium</option>
+              <option value="High">High</option>
+            </select>
+          </div>
+        </div>
+        <div class="filter-field">
+          <label>Category (approximate — not official GE data)</label>
+          <div class="select-wrap">
+            <select id="filter-category">
+              <option value="Any">Any</option>
+            </select>
+          </div>
+        </div>
+        <div class="filter-field">
+          <button id="apply-filters" class="btn">Apply</button>
+        </div>
+      </div>
+
+      <div class="scan-tabs">
+        <button class="scan-tab active" data-tab="instant">Instant flips</button>
+        <button class="scan-tab" data-tab="slow">Slow flips</button>
+        <button class="scan-tab" data-tab="overnight">Overnight flips</button>
+      </div>
+
+      <div class="scan-list-header">
+        <span></span><span>Item</span><span>Buy</span><span>Sell</span><span>Margin</span><span>ROI</span><span>Limit / Volume</span><span>Risk</span><span>Chart</span><span></span>
+      </div>
+      <div class="scan-panel active" id="panel-instant"><div class="scan-list" id="list-instant"></div></div>
+      <div class="scan-panel" id="panel-slow"><div class="scan-list" id="list-slow"></div></div>
+      <div class="scan-panel" id="panel-overnight"><div class="scan-list" id="list-overnight"></div></div>
+
+      <details class="dangerous-panel">
+        <summary>⚠ Dangerous items (unstable price + low volume) <span id="dangerous-count"></span></summary>
+        <div class="scan-list-header">
+          <span></span><span>Item</span><span>Buy</span><span>Sell</span><span>Margin</span><span>ROI</span><span>Limit / Volume</span><span>Risk</span><span>Chart</span><span></span>
+        </div>
+        <div class="scan-list" id="list-dangerous"></div>
+      </details>
+    </div>
+  </section>
   </div>
 
-  <details id="alerts-panel">
-    <summary>Alerts (hourly spike/volume checks) <span id="alerts-count"></span></summary>
-    <div id="alerts-list"></div>
-  </details>
+  <section id="section-settings" class="app-section">
+    <h2 class="section-title">Settings</h2>
 
-  <div class="long-term-note">
-    Trend windows: 24h &amp; 7d (short-term), 30d &amp; 90d (medium-term), 180d/6mo (long-term). 3-year history isn't available from the live price API (it only returns the latest ~365 daily points) — this server logs one snapshot per item per day from today onward, so true multi-year patterns will build up over time.
-  </div>
-
-  <div id="scanner">
-    <h2>Market Scanner</h2>
-    <div class="scan-meta" id="scan-meta">Loading scan results…</div>
-    <div class="scan-note" id="scan-note"></div>
-
-    <div class="filters">
-      <div class="filter-field">
-        <label>Cash stack (gp)</label>
-        <input type="number" id="filter-cash" placeholder="any" min="0" />
-      </div>
-      <div class="filter-field">
-        <label>Min ROI %</label>
-        <input type="number" id="filter-roi" placeholder="any" step="0.1" />
-      </div>
-      <div class="filter-field">
-        <label>Risk level</label>
-        <select id="filter-risk">
-          <option value="Any">Any</option>
-          <option value="Low">Low</option>
-          <option value="Medium">Medium</option>
-          <option value="High">High</option>
+    <div class="settings-group">
+      <label class="settings-label" for="refresh-interval">Live tracker refresh interval</label>
+      <div class="select-wrap settings-select">
+        <select id="refresh-interval">
+          <option value="30000">30 seconds</option>
+          <option value="60000" selected>60 seconds</option>
+          <option value="120000">2 minutes</option>
         </select>
       </div>
-      <div class="filter-field">
-        <label>Category (approximate — not official GE data)</label>
-        <select id="filter-category">
-          <option value="Any">Any</option>
-        </select>
-      </div>
-      <div class="filter-field">
-        <button id="apply-filters" class="btn">Apply</button>
-      </div>
+      <div class="settings-hint">Used the next time you start the live tracker (Tracked Items section). If it's already running, it restarts immediately at the new interval.</div>
     </div>
 
-    <div class="scan-tabs">
-      <button class="scan-tab active" data-tab="instant">Instant flips</button>
-      <button class="scan-tab" data-tab="slow">Slow flips</button>
-      <button class="scan-tab" data-tab="overnight">Overnight flips</button>
+    <div class="settings-group">
+      <div class="settings-label">Browser notifications</div>
+      <button id="notif-permission-btn" class="btn">Enable buy/sell notifications</button>
+      <div class="settings-hint" id="notif-status"></div>
     </div>
 
-    <div class="scan-panel active" id="panel-instant"><div class="scan-list" id="list-instant"></div></div>
-    <div class="scan-panel" id="panel-slow"><div class="scan-list" id="list-slow"></div></div>
-    <div class="scan-panel" id="panel-overnight"><div class="scan-list" id="list-overnight"></div></div>
+    <div class="long-term-note">
+      Trend windows: 24h &amp; 7d (short-term), 30d &amp; 90d (medium-term), 180d/6mo (long-term). 3-year history isn't available from the live price API (it only returns the latest ~365 daily points) — this server logs one snapshot per item per day from today onward, so true multi-year patterns will build up over time.
+    </div>
+  </section>
 
-    <details class="dangerous-panel">
-      <summary>⚠ Dangerous items (unstable price + low volume) <span id="dangerous-count"></span></summary>
-      <div class="scan-list" id="list-dangerous"></div>
-    </details>
+  <nav class="dock" aria-label="Main navigation">
+    <button class="dock-item active" data-section="tracked" aria-label="Tracked Items">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"></path>
+        <circle cx="12" cy="12" r="3"></circle>
+      </svg>
+      <span>Tracked</span>
+    </button>
+    <button class="dock-item" data-section="alerts" aria-label="Alerts">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path>
+        <path d="M13.7 21a2 2 0 0 1-3.4 0"></path>
+      </svg>
+      <span>Alerts</span>
+      <span class="dock-pulse" id="alerts-pulse"></span>
+    </button>
+    <button class="dock-item" data-section="scan" aria-label="Market Scan">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M4 20v-6M10 20V10M16 20v-9M22 20v-4"></path>
+      </svg>
+      <span>Scan</span>
+    </button>
+    <button class="dock-item" data-section="settings" aria-label="Settings">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="3.2"></circle>
+        <path d="M12 3v2.4M12 18.6V21M21 12h-2.4M5.4 12H3M18.4 5.6l-1.7 1.7M7.3 16.7l-1.7 1.7M18.4 18.4l-1.7-1.7M7.3 7.3 5.6 5.6"></path>
+      </svg>
+      <span>Settings</span>
+    </button>
+  </nav>
+
+  <div class="cmdk-overlay" id="cmdk-overlay">
+    <div class="cmdk-box" role="dialog" aria-modal="true" aria-label="Command palette">
+      <input id="cmdk-input" type="text" placeholder="Jump to a section or action…" autocomplete="off" />
+      <div class="cmdk-results" id="cmdk-results"></div>
+    </div>
   </div>
 
-  <div id="watchlist"></div>
-  <div id="empty-msg" class="empty" style="display:none;">No items yet — search above to add one.</div>
+  <div class="hint-bubble" id="hint-bubble">
+    <p style="margin:0;">Tip: use the bar below to jump between sections, or tap the search icon (top-right) — or press <kbd>Ctrl</kbd>+<kbd>K</kbd> — to jump anywhere instantly.</p>
+    <button id="hint-dismiss" class="hint-dismiss">Got it</button>
+  </div>
 
   <script>
     const searchInput = document.getElementById('search');
@@ -410,7 +1161,61 @@
     // watchlist entries: { id, targetBuy, targetSell }
     let watchlist = JSON.parse(localStorage.getItem('geWatchlistV2') || '[]');
     let liveTimer = null;
+    let liveIntervalMs = Number(localStorage.getItem('flipwatchRefreshMs') || 60000);
     const alertState = new Map(); // id -> 'buy' | 'sell' | null, to only notify on transition
+
+    // ---------- section navigation (dock + command palette share this) ----------
+    const appSections = document.querySelectorAll('.app-section');
+    const dockItems = document.querySelectorAll('.dock-item');
+
+    function activateSection(key) {
+      appSections.forEach((s) => s.classList.toggle('active', s.id === `section-${key}`));
+      dockItems.forEach((b) => b.classList.toggle('active', b.dataset.section === key));
+      // Drives the desktop dashboard-mode CSS (e.g. hiding the 3-panel grid
+      // when Settings has focus) and keeps it in sync with the dock/palette.
+      document.body.dataset.activeSection = key;
+      if (key === 'alerts') markAlertsSeen();
+    }
+    document.body.dataset.activeSection = 'tracked';
+    dockItems.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        activateSection(btn.dataset.section);
+        dismissHint();
+      });
+    });
+    // Desktop dashboard mode: clicking directly on a dimmed (non-focused) panel
+    // brings it into focus too, not just its dock icon. Dimmed panels have
+    // their interactive descendants set to pointer-events:none in CSS, so this
+    // click can't also fire a button/input underneath on the same click.
+    document.querySelectorAll('.dashboard-grid .app-section').forEach((sec) => {
+      sec.addEventListener('click', () => {
+        if (!sec.classList.contains('active')) activateSection(sec.id.replace('section-', ''));
+      });
+    });
+
+    // ---------- first-time discoverability hint ----------
+    const HINT_KEY = 'flipwatchHintSeen';
+    const hintBubble = document.getElementById('hint-bubble');
+    const hintDismissBtn = document.getElementById('hint-dismiss');
+    function dismissHint() {
+      hintBubble.classList.remove('show');
+      localStorage.setItem(HINT_KEY, '1');
+    }
+    if (!localStorage.getItem(HINT_KEY)) hintBubble.classList.add('show');
+    hintDismissBtn.addEventListener('click', dismissHint);
+
+    // ---------- unread-alerts pulse (frontend-only read-tracking over /api/alerts) ----------
+    const ALERTS_SEEN_KEY = 'flipwatchAlertsSeenTs';
+    const alertsPulseEl = document.getElementById('alerts-pulse');
+    let latestAlertTs = 0;
+    function updateAlertsPulse() {
+      const seen = Number(localStorage.getItem(ALERTS_SEEN_KEY) || 0);
+      alertsPulseEl.classList.toggle('show', latestAlertTs > seen);
+    }
+    function markAlertsSeen() {
+      localStorage.setItem(ALERTS_SEEN_KEY, String(latestAlertTs));
+      updateAlertsPulse();
+    }
 
     function saveWatchlist() {
       localStorage.setItem('geWatchlistV2', JSON.stringify(watchlist));
@@ -479,8 +1284,8 @@
       };
 
       const rising = ma[ma.length - 1] >= ma[0];
-      plot(prices, rising ? '#1a7a3a' : '#b3261e', 1 * devicePixelRatio, 0.35); // raw price, faint
-      plot(ma, rising ? '#1a7a3a' : '#b3261e', 2 * devicePixelRatio, 1); // moving average, solid — the trend line
+      plot(prices, rising ? '#2ECC71' : '#E74C3C', 1 * devicePixelRatio, 0.35); // raw price, faint
+      plot(ma, rising ? '#2ECC71' : '#E74C3C', 2 * devicePixelRatio, 1); // moving average, solid — the trend line
     }
 
     function notify(title, body) {
@@ -543,7 +1348,13 @@
         <div class="price-row">${data.currentPrice.toLocaleString()} <small>gp (mid)</small></div>
         <div class="spread">Insta-buy: ${data.instaBuy != null ? data.instaBuy.toLocaleString() : '—'} &nbsp;|&nbsp; Insta-sell: ${data.instaSell != null ? data.instaSell.toLocaleString() : '—'}</div>
 
-        <div class="badge-row-label">Short-term</div>
+        <div class="badge-row-label">
+          Short-term
+          <span class="info-tip" tabindex="0">
+            <span class="info-tip-icon" aria-hidden="true">i</span>
+            <span class="info-tip-text">Trend windows: 24h &amp; 7d (short-term), 30d &amp; 90d (medium-term), 180d/6mo (long-term). Full explanation in Settings.</span>
+          </span>
+        </div>
         <div class="badges">
           ${pctBadge(data.pct24h, '24h')}
           ${pctBadge(data.pct7d, '7d')}
@@ -647,7 +1458,7 @@
       suggestionsBox.innerHTML = '';
       matches.forEach((it) => {
         const div = document.createElement('div');
-        div.innerHTML = `<span>${escapeHtml(it.name)}</span><span style="color:#999">${it.members ? 'members' : 'f2p'}</span>`;
+        div.innerHTML = `<span>${escapeHtml(it.name)}</span><span class="tag-meta">${it.members ? 'members' : 'f2p'}</span>`;
         div.addEventListener('click', () => {
           addToWatchlist(it.id);
           searchInput.value = '';
@@ -664,6 +1475,16 @@
 
     refreshAllBtn.addEventListener('click', refreshAll);
 
+    function startLiveTracker() {
+      if (Notification.permission === 'default') Notification.requestPermission();
+      refreshAll();
+      liveTimer = setInterval(refreshAll, liveIntervalMs);
+      liveDot.classList.add('on');
+      liveStatus.textContent = `Live: on (${Math.round(liveIntervalMs / 1000)}s)`;
+      liveToggleBtn.textContent = 'Stop live tracker';
+      liveToggleBtn.classList.add('live-on');
+    }
+
     liveToggleBtn.addEventListener('click', () => {
       if (liveTimer) {
         clearInterval(liveTimer);
@@ -673,15 +1494,44 @@
         liveToggleBtn.textContent = 'Start live tracker';
         liveToggleBtn.classList.remove('live-on');
       } else {
-        if (Notification.permission === 'default') Notification.requestPermission();
-        refreshAll();
-        liveTimer = setInterval(refreshAll, 60000);
-        liveDot.classList.add('on');
-        liveStatus.textContent = 'Live: on (60s)';
-        liveToggleBtn.textContent = 'Stop live tracker';
-        liveToggleBtn.classList.add('live-on');
+        startLiveTracker();
       }
     });
+
+    // Settings: refresh-interval control. Persists the choice and, if the live
+    // tracker is currently running, restarts it immediately at the new interval
+    // instead of only taking effect on the next manual start.
+    const refreshIntervalSelect = document.getElementById('refresh-interval');
+    refreshIntervalSelect.value = String(liveIntervalMs);
+    refreshIntervalSelect.addEventListener('change', () => {
+      liveIntervalMs = Number(refreshIntervalSelect.value) || 60000;
+      localStorage.setItem('flipwatchRefreshMs', String(liveIntervalMs));
+      if (liveTimer) {
+        clearInterval(liveTimer);
+        liveTimer = setInterval(refreshAll, liveIntervalMs);
+        liveStatus.textContent = `Live: on (${Math.round(liveIntervalMs / 1000)}s)`;
+      }
+    });
+
+    // Settings: explicit notification-permission control (previously this only ever
+    // fired implicitly on first live-tracker start).
+    const notifBtn = document.getElementById('notif-permission-btn');
+    const notifStatusEl = document.getElementById('notif-status');
+    function renderNotifStatus() {
+      const supported = typeof Notification !== 'undefined';
+      const perm = supported ? Notification.permission : 'unsupported';
+      notifStatusEl.textContent =
+        perm === 'granted' ? 'Notifications are enabled.'
+        : perm === 'denied' ? 'Notifications are blocked — allow them in your browser’s site settings.'
+        : !supported ? 'Notifications are not supported in this browser.'
+        : 'Notifications are off. Enable them to get buy/sell target alerts.';
+      notifBtn.disabled = !supported || perm === 'granted' || perm === 'denied';
+    }
+    notifBtn.addEventListener('click', () => {
+      if (typeof Notification === 'undefined') return;
+      Notification.requestPermission().then(renderNotifStatus);
+    });
+    renderNotifStatus();
 
     const alertsListEl = document.getElementById('alerts-list');
     const alertsCountEl = document.getElementById('alerts-count');
@@ -693,6 +1543,15 @@
         alertsListEl.innerHTML = rows.length
           ? rows.map((a) => `<div class="alert-row"><span class="t">${new Date(a.ts).toLocaleString()}</span>${escapeHtml(a.message)}</div>`).join('')
           : '<div class="alert-row">No alerts yet — the server checks tracked items for spikes and unusual volume every hour.</div>';
+        if (rows.length) latestAlertTs = Math.max(...rows.map((a) => new Date(a.ts).getTime()));
+        // If the user is already sitting on the Alerts section when a new alert
+        // arrives via this poll, mark it seen immediately instead of waiting for
+        // a section-switch that may never happen (they're already looking at it).
+        if (document.getElementById('section-alerts').classList.contains('active')) {
+          markAlertsSeen();
+        } else {
+          updateAlertsPulse();
+        }
       } catch (err) {
         console.error(err);
       }
@@ -723,8 +1582,10 @@
             <div class="item-name">${escapeHtml(it.name)}</div>
             <div class="item-cat">${escapeHtml(it.category)}</div>
           </div>
-          <div class="num">Buy: ${fmtGp(it.buyOfferPrice)}<br>Sell: ${fmtGp(it.sellOfferPrice)}</div>
-          <div class="num ${roiClass}">${fmtGp(it.netMargin)} gp<br>${fmtPct(it.roiPct)}</div>
+          <div class="num">Buy: ${fmtGp(it.buyOfferPrice)}</div>
+          <div class="num">Sell: ${fmtGp(it.sellOfferPrice)}</div>
+          <div class="num ${roiClass}">${fmtGp(it.netMargin)} gp</div>
+          <div class="num ${roiClass}">${fmtPct(it.roiPct)}</div>
           <div class="num">Lim: ${fmtGp(it.buyLimit)}<br>${fmtGp(it.avgDailyVolume7)}/day</div>
           <div><span class="risk-pill ${it.risk}">${it.risk}</span></div>
           <canvas class="mini-chart"></canvas>
@@ -803,6 +1664,124 @@
         tab.classList.add('active');
         document.getElementById(`panel-${tab.dataset.tab}`).classList.add('active');
       });
+    });
+
+    // ---------- command palette (secondary nav; Ctrl/Cmd+K or the top-right icon) ----------
+    const CMDK_ACTIONS = [
+      { label: 'Tracked Items', section: 'tracked' },
+      { label: 'Alerts', section: 'alerts' },
+      { label: 'Market Scan', section: 'scan' },
+      { label: 'Settings', section: 'settings' },
+      { label: 'Add item', action: 'add-item' },
+    ];
+    const cmdkOverlay = document.getElementById('cmdk-overlay');
+    const cmdkInput = document.getElementById('cmdk-input');
+    const cmdkResults = document.getElementById('cmdk-results');
+    const cmdkTrigger = document.getElementById('cmdk-trigger');
+    const CMDK_COMMAND_PLACEHOLDER = 'Jump to a section or action…';
+    const CMDK_ITEM_PLACEHOLDER = 'Type an item name to add…';
+    let cmdkFiltered = CMDK_ACTIONS.slice();
+    let cmdkSelIndex = 0;
+    // 'commands' = the normal section/action list; 'items' = a real inline
+    // quick-add, entered by picking "Add item" — same matching logic the
+    // existing search box uses against allItems, and selecting a result calls
+    // the exact same addToWatchlist() the search box and scan-row "+ Watch"
+    // buttons use, so there's one single add-to-watchlist code path.
+    let cmdkMode = 'commands';
+
+    function itemMatches(query) {
+      const q = query.trim().toLowerCase();
+      if (!q) return [];
+      return allItems.filter((it) => it.name.toLowerCase().includes(q)).slice(0, 8);
+    }
+    function itemResultHtml(a, i) {
+      const suffix = a.item ? `<span class="tag-meta">${a.item.members ? 'members' : 'f2p'}</span>` : '';
+      return `<div class="cmdk-result${i === 0 ? ' sel' : ''}" data-index="${i}">${escapeHtml(a.label)}${suffix}</div>`;
+    }
+
+    function renderCmdkResults(query) {
+      const q = query.trim().toLowerCase();
+
+      if (cmdkMode === 'items') {
+        cmdkFiltered = itemMatches(query).map((it) => ({ label: it.name, item: it }));
+        cmdkSelIndex = 0;
+        cmdkResults.innerHTML = cmdkFiltered.length
+          ? cmdkFiltered.map(itemResultHtml).join('')
+          : `<div class="cmdk-empty">${q ? 'No matching items.' : 'Type an item name to add it…'}</div>`;
+      } else {
+        // Command matches first; if none match, fall back to showing matching
+        // items directly (so a query like "yew logs" that hits no command
+        // label still surfaces something useful instead of "No matches").
+        const commandMatches = CMDK_ACTIONS.filter((a) => a.label.toLowerCase().includes(q));
+        const fallbackItems = commandMatches.length || !q ? [] : itemMatches(query).map((it) => ({ label: it.name, item: it }));
+        cmdkFiltered = commandMatches.concat(fallbackItems);
+        cmdkSelIndex = 0;
+        cmdkResults.innerHTML = cmdkFiltered.length
+          ? cmdkFiltered.map(itemResultHtml).join('')
+          : '<div class="cmdk-empty">No matches.</div>';
+      }
+      cmdkResults.querySelectorAll('.cmdk-result').forEach((el) => {
+        el.addEventListener('click', () => selectCmdkResult(Number(el.dataset.index)));
+      });
+    }
+    function updateCmdkSel() {
+      cmdkResults.querySelectorAll('.cmdk-result').forEach((el, i) => el.classList.toggle('sel', i === cmdkSelIndex));
+    }
+    function enterCmdkItemMode() {
+      cmdkMode = 'items';
+      cmdkInput.value = '';
+      cmdkInput.placeholder = CMDK_ITEM_PLACEHOLDER;
+      renderCmdkResults('');
+      requestAnimationFrame(() => cmdkInput.focus());
+    }
+    function selectCmdkResult(i) {
+      const item = cmdkFiltered[i];
+      if (!item) return;
+      if (item.item) {
+        // Real item (either from item-search mode, or a command-mode fallback
+        // match) — same addToWatchlist() flow as the main search box.
+        addToWatchlist(item.item.id);
+        closeCmdk();
+        return;
+      }
+      if (item.action === 'add-item') {
+        enterCmdkItemMode();
+        return;
+      }
+      closeCmdk();
+      activateSection(item.section);
+    }
+    function openCmdk() {
+      cmdkMode = 'commands';
+      cmdkInput.placeholder = CMDK_COMMAND_PLACEHOLDER;
+      cmdkOverlay.classList.add('open');
+      cmdkInput.value = '';
+      renderCmdkResults('');
+      dismissHint();
+      requestAnimationFrame(() => cmdkInput.focus());
+    }
+    function closeCmdk() {
+      cmdkOverlay.classList.remove('open');
+      cmdkMode = 'commands';
+    }
+    cmdkInput.addEventListener('input', () => renderCmdkResults(cmdkInput.value));
+    cmdkInput.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown') { e.preventDefault(); cmdkSelIndex = Math.min(cmdkSelIndex + 1, cmdkFiltered.length - 1); updateCmdkSel(); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); cmdkSelIndex = Math.max(cmdkSelIndex - 1, 0); updateCmdkSel(); }
+      else if (e.key === 'Enter') { e.preventDefault(); selectCmdkResult(cmdkSelIndex); }
+      else if (e.key === 'Escape') { closeCmdk(); }
+    });
+    cmdkTrigger.addEventListener('click', () => {
+      if (cmdkOverlay.classList.contains('open')) closeCmdk(); else openCmdk();
+    });
+    cmdkOverlay.addEventListener('click', (e) => {
+      if (e.target === cmdkOverlay) closeCmdk();
+    });
+    document.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        if (cmdkOverlay.classList.contains('open')) closeCmdk(); else openCmdk();
+      }
     });
 
     (async function init() {
