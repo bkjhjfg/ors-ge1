@@ -598,6 +598,28 @@
   .risk-pill.Medium { background: var(--border-dark); color: var(--text-on-dark); }
   .risk-pill.High { background: var(--red); color: var(--text-on-tan); }
   .risk-pill.Unknown { background: var(--border); color: var(--text-on-dark); }
+
+  /* Signal + caution live INSIDE the scan row's name cell (never a new grid
+     column), so this survives both breakpoint collapses to `auto 1fr` without
+     any grid/header change and always stays glued to the item it describes.
+     It deliberately REUSES the Tracked-card language: the same .signal /
+     .signal.STRONGBUY|BUY|HOLD|CONSIDERSELLING classes (so STRONGBUY keeps its
+     special sharp-cornered gold-framed carved chip) and the same .info-tip
+     hover/focus tooltip — just compacted, because this is a list of up to 25
+     rows, not one spacious card. The caution reasons are tucked into the
+     tooltip so they cost zero vertical space until asked for. */
+  .scan-signal { display: flex; align-items: center; gap: 0.3rem; margin-top: 0.3rem; flex-wrap: wrap; }
+  .scan-row .signal { font-size: 0.6rem; padding: 0.1rem 0.42rem; margin-bottom: 0; letter-spacing: 0.02em; }
+  .scan-row .info-tip-icon.caution-icon {
+    border-color: var(--gold);
+    color: var(--gold);
+    background: rgba(255,215,0,0.16);
+  }
+  .info-tip-text .caution-title { color: var(--gold); font-weight: 700; }
+  .info-tip-text ul { margin: 0.25rem 0 0; padding-left: 1rem; }
+  .info-tip-text li { margin-bottom: 0.15rem; }
+  .info-tip-text li:last-child { margin-bottom: 0; }
+
   .scan-row button.add-btn {
     border: 1px solid var(--border);
     background: rgba(43,33,24,0.06);
@@ -1204,6 +1226,44 @@
     if (!localStorage.getItem(HINT_KEY)) hintBubble.classList.add('show');
     hintDismissBtn.addEventListener('click', dismissHint);
 
+    // ---------- keep .info-tip tooltips inside the viewport ----------
+    // The shared .info-tip-text bubble is absolutely positioned from its icon
+    // (CSS left:0, fixed 220px width). That's fine on desktop, but on a narrow
+    // phone the icon can sit far to the right (its x-position depends on the
+    // item name length in a scan row), pushing the fixed-width bubble past the
+    // screen edge and truncating text. Rather than guess a left/right anchor
+    // that only works for one icon position, we measure the icon + bubble when
+    // the tip is shown and nudge the bubble horizontally so it's always fully
+    // on-screen. Delegated + geometry-based, so it covers every current and
+    // future .info-tip caller (scan caution, Tracked trend explainer, ...) and
+    // works no matter where the icon lands. Desktop is unaffected: a wide
+    // viewport never triggers the clamp, leaving the bubble at its CSS left:0.
+    function positionInfoTip(tip) {
+      const text = tip.querySelector('.info-tip-text');
+      if (!text) return;
+      const margin = 8; // min gap from either viewport edge
+      text.style.left = '0px'; // reset to CSS baseline before measuring
+      const iconRect = tip.getBoundingClientRect();
+      const textRect = text.getBoundingClientRect();
+      const vw = document.documentElement.clientWidth;
+      const desiredLeft = iconRect.left; // where CSS left:0 puts the bubble
+      const maxLeft = vw - margin - textRect.width;
+      const clampedLeft = Math.max(margin, Math.min(desiredLeft, maxLeft));
+      // .info-tip-text is positioned relative to .info-tip (its rect left),
+      // so translate the desired viewport-left back into that local offset.
+      text.style.left = (clampedLeft - iconRect.left) + 'px';
+    }
+    // mouseover/focusin bubble (mouseenter/focus do not), so delegation works
+    // for rows rendered long after page load.
+    document.addEventListener('mouseover', (e) => {
+      const tip = e.target.closest && e.target.closest('.info-tip');
+      if (tip) positionInfoTip(tip);
+    });
+    document.addEventListener('focusin', (e) => {
+      const tip = e.target.closest && e.target.closest('.info-tip');
+      if (tip) positionInfoTip(tip);
+    });
+
     // ---------- unread-alerts pulse (frontend-only read-tracking over /api/alerts) ----------
     const ALERTS_SEEN_KEY = 'flipwatchAlertsSeenTs';
     const alertsPulseEl = document.getElementById('alerts-pulse');
@@ -1575,12 +1635,27 @@
 
     function scanRowHtml(it) {
       const roiClass = it.roiPct > 0 ? 'pos' : it.roiPct < 0 ? 'neg' : '';
+      // Mirror the Tracked card's signal mapping: base signal drives the CSS
+      // class ("CONSIDER SELLING" -> "CONSIDERSELLING"), so the shared
+      // .signal.* styling applies unchanged. Guard on baseSignal in case an
+      // item ever reaches this list without a deep analysis.
+      const signalClass = (it.baseSignal || '').replace(/\s/g, '');
+      const cautionTip = (it.cautionReasons && it.cautionReasons.length)
+        ? `<span class="info-tip caution-tip" tabindex="0">
+             <span class="info-tip-icon caution-icon" aria-hidden="true">!</span>
+             <span class="info-tip-text"><span class="caution-title">Caution:</span><ul>${it.cautionReasons.map((r) => `<li>${escapeHtml(r)}</li>`).join('')}</ul></span>
+           </span>`
+        : '';
+      const signalHtml = it.baseSignal
+        ? `<div class="scan-signal"><span class="signal ${signalClass}">${escapeHtml(it.baseSignal)}</span>${cautionTip}</div>`
+        : '';
       return `
         <div class="scan-row" data-id="${it.id}">
           <img src="${iconUrl(it.icon)}" alt="" />
           <div>
             <div class="item-name">${escapeHtml(it.name)}</div>
             <div class="item-cat">${escapeHtml(it.category)}</div>
+            ${signalHtml}
           </div>
           <div class="num">Buy: ${fmtGp(it.buyOfferPrice)}</div>
           <div class="num">Sell: ${fmtGp(it.sellOfferPrice)}</div>
