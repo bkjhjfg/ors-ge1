@@ -19,7 +19,7 @@ function parseItemId(raw) {
   if (!/^\d+$/.test(String(raw))) return null;
   const id = Number(raw);
   return store.isValidItemId(id) ? id : null;
-
+}
 
 function requireItemId(req, res, next) {
   const id = parseItemId(req.params.id);
