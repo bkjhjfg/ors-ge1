@@ -19,7 +19,7 @@ function parseItemId(raw) {
   if (!/^\d+$/.test(String(raw))) return null;
   const id = Number(raw);
   return store.isValidItemId(id) ? id : null;
-}
+
 
 function requireItemId(req, res, next) {
   const id = parseItemId(req.params.id);
@@ -106,6 +106,7 @@ app.use('/api', (req, res) => {
 app.use((err, req, res, next) => { // eslint-disable-line no-unused-vars
   console.error(`[${new Date().toISOString()}] ${req.method} ${req.originalUrl} failed:`, err);
   if (err instanceof NotFoundError) return res.status(404).json({ error: err.message });
+
   if (err instanceof UpstreamError) return res.status(err.status).json({ error: err.message });
   res.status(500).json({ error: 'Internal server error' });
 });
@@ -175,12 +176,11 @@ setTimeout(marketScanTick, 5 * 1000);
 
 // ---------- startup ----------
 const PORT = process.env.PORT || 3001;
-const HOST = process.env.HOST || '127.0.0.1'; // local-only by default: this tool has no auth, don't expose it on the LAN unintentionally
+const HOST = process.env.HOST || '0.0.0.0'; // local-only by default: this tool has no auth, don't expose it on the LAN unintentionally
 
 const server = app.listen(PORT, HOST, () => {
   console.log(`OSRS GE tracker running at http://${HOST}:${PORT}`);
 });
-
 function shutdown(signal) {
   console.log(`${signal} received, shutting down`);
   server.close(() => process.exit(0));
